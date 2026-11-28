@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>An Niên — Giao diện Điện thoại Chuẩn 19.5:9 (HTML &amp; CSS)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body data-theme="warm">
+    <div class="studio-stage">
+      <!-- Thanh tiêu đề & bộ đổi giao diện (chỉ hiển thị trên máy tính) -->
+      <header class="studio-topbar">
+        <div class="brand-lockup">
+          <div class="brand-badge" aria-hidden="true">A</div>
+          <div>
+            <div class="brand-title">An Niên</div>
+            <div class="brand-sub">Khung điện thoại chuẩn tỉ lệ 19.5:9 · 393 × 852</div>
+          </div>
+        </div>
+
+        <div class="theme-switcher" role="group" aria-label="Chế độ hiển thị màn hình">
+          <button type="button" class="theme-btn is-active" data-set-theme="warm">
+            Ấm áp
+          </button>
+          <button type="button" class="theme-btn" data-set-theme="night">
+            Ban đêm
+          </button>
+          <button type="button" class="theme-btn" data-set-theme="contrast">
+            Tương phản cao
+          </button>
+        </div>
+      </header>
+
+      <!-- Khung điện thoại chuẩn tỉ lệ 19.5:9 Natural Titanium -->
+      <div class="phone-scale-box" id="phoneScaleBox">
+        <div class="phone-hardware">
+          <!-- Các nút bấm vật lý hai bên sườn -->
+          <span class="hw-btn hw-btn--action" aria-hidden="true"></span>
+          <span class="hw-btn hw-btn--vol-up" aria-hidden="true"></span>
+          <span class="hw-btn hw-btn--vol-down" aria-hidden="true"></span>
+          <span class="hw-btn hw-btn--power" aria-hidden="true"></span>
+
+          <!-- Viền kim loại Titan tự nhiên bo góc đồng tâm 55.5px -->
+          <div class="phone-titanium-rim">
+            <span class="antenna antenna--tl" aria-hidden="true"></span>
+            <span class="antenna antenna--tr" aria-hidden="true"></span>
+            <span class="antenna antenna--bl" aria-hidden="true"></span>
+            <span class="antenna antenna--br" aria-hidden="true"></span>
+
+            <!-- Viền kính đen Satin Obsidian bo góc đồng tâm 53px -->
+            <div class="phone-bezel">
+              <span class="earpiece-slit" aria-hidden="true"></span>
+
+              <!-- Màn hình hiển thị 393 × 852 bo góc 44px -->
+              <div class="phone-screen">
+                <!-- Thanh trạng thái & Dynamic Island -->
+                <div class="status-bar">
+                  <span class="status-clock" id="statusClock">09:41</span>
+
+                  <div class="dynamic-island" aria-hidden="true">
+                    <span class="di-sensor"></span>
+                    <span class="di-camera"></span>
+                  </div>
+
+                  <div class="status-icons">
+                    <svg class="status-signal" viewBox="0 0 17 12" fill="currentColor" aria-hidden="true">
+                      <rect x="0.5" y="7.5" width="2.8" height="4" rx="0.9" />
+                      <rect x="4.8" y="5.5" width="2.8" height="6" rx="0.9" />
+                      <rect x="9.1" y="3" width="2.8" height="8.5" rx="0.9" />
+                      <rect x="13.4" y="0.5" width="2.8" height="11" rx="0.9" />
+                    </svg>
+                    <svg class="status-wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+                      <path d="M5 12.55a11 11 0 0 1 14.08 0" />
+                      <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
+                      <circle cx="12" cy="20" r="1.2" fill="currentColor" stroke="none" />
+                    </svg>
+                    <div class="battery" aria-label="Pin 88%">
+                      <span>88%</span>
+                      <span class="battery-shell" aria-hidden="true">
+                        <span class="battery-body">
+                          <span class="battery-fill"></span>
+                        </span>
+                        <span class="battery-cap"></span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Nội dung màn hình chính -->
+                <main class="app-body">
+                  <section class="app-header">
+                    <div>
+                      <div class="greeting-eyebrow">BUỔI SÁNG AN LÀNH</div>
+                      <h1 class="greeting-title">Chào Bà Minh Hương</h1>
+                      <p class="greeting-date">Thứ Bảy · Thời tiết 27°C, nắng nhẹ</p>
+                    </div>
+                    <button type="button" class="icon-chip-btn" id="cycleThemeBtn" title="Đổi chế độ nhìn">
+                      Hiển thị
+                    </button>
+                  </section>
+
+                  <!-- Hộp Thuốc Trực Quan 4 Buổi -->
+                  <section class="card" aria-label="Hộp thuốc hôm nay">
+                    <div class="card-head">
+                      <h2 class="card-title">Hộp Thuốc 4 Buổi</h2>
+                      <span class="card-meta" id="doseProgress">1 / 4 buổi</span>
+                    </div>
+
+                    <div class="session-tabs" role="tablist">
+                      <button type="button" class="session-tab is-active" role="tab" aria-selected="true">Sáng</button>
+                      <button type="button" class="session-tab" role="tab" aria-selected="false">Trưa</button>
+                      <button type="button" class="session-tab" role="tab" aria-selected="false">Chiều</button>
+                      <button type="button" class="session-tab" role="tab" aria-selected="false">Tối</button>
+                    </div>
+
+                    <div class="pill-row">
+                      <span class="pill-shape pill-shape--round" aria-hidden="true"></span>
+                      <div class="pill-info">
+                        <div class="pill-name">Amlodipin 5mg</div>
+                        <div class="pill-desc">1 viên tròn trắng · Uống sau bữa sáng</div>
+                      </div>
+                    </div>
+
+                    <div class="pill-row">
+                      <span class="pill-shape pill-shape--capsule" aria-hidden="true"></span>
+                      <div class="pill-info">
+                        <div class="pill-name">Vitamin D3 &amp; Canxi</div>
+                        <div class="pill-desc">1 viên nang cam-kem · Uống cùng nước ấm</div>
+                      </div>
+                    </div>
+
+                    <button type="button" class="primary-cta" id="confirmDoseBtn">
+                      Bà đã uống thuốc buổi Sáng
+                    </button>
+                  </section>
+
+                  <!-- Lịch hẹn Bạn đồng hành -->
+                  <section class="card" aria-label="Bạn đồng hành hôm nay">
+                    <div class="card-head">
+                      <h2 class="card-title">Bạn Đồng Hành Hôm Nay</h2>
+                      <span class="card-meta">Đã xác nhận</span>
+                    </div>
+
+                    <div class="visit-row">
+                      <div class="avatar-circle" aria-hidden="true">MA</div>
+                      <div>
+                        <div class="visit-name">Nguyễn Minh Anh</div>
+                        <div class="visit-sub">Sinh viên ĐH Y Dược · Đọc báo &amp; đi dạo</div>
+                      </div>
+                    </div>
+
+                    <div class="visit-time">
+                      <span>Khung giờ ghé thăm</span>
+                      <span>09:00 – 11:00</span>
+                    </div>
+                  </section>
+
+                  <!-- Hai nút thao tác nhanh -->
+                  <section class="quick-actions" aria-label="Thao tác nhanh">
+                    <button type="button" class="action-tile">Gọi Con gái</button>
+                    <button type="button" class="action-tile action-tile--sos">Cần Hỗ Trợ SOS</button>
+                  </section>
+                </main>
+
+                <!-- Thanh điều hướng dưới -->
+                <nav class="bottom-nav" aria-label="Điều hướng chính">
+                  <button type="button" class="nav-item is-active">
+                    <span>Trang chủ</span>
+                  </button>
+                  <button type="button" class="nav-item">
+                    <span>Hộp thuốc</span>
+                  </button>
+                  <button type="button" class="nav-item">
+                    <span>Kết nối</span>
+                  </button>
+                  <button type="button" class="nav-item">
+                    <span>Lịch sử</span>
+                  </button>
+                </nav>
+
+                <!-- Thanh Home Indicator -->
+                <div class="home-indicator-wrap" aria-hidden="true">
+                  <div class="home-indicator"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        const OUTER_W = 416;
+        const OUTER_H = 875;
+
+        // Cập nhật đồng hồ thực trên thanh trạng thái
+        function updateClock() {
+          const el = document.getElementById('statusClock');
+          if (!el) return;
+          el.textContent = new Date().toLocaleTimeString('vi-VN', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+          });
+        }
+        updateClock();
+        setInterval(updateClock, 15000);
+
+        // Giữ nguyên tỉ lệ 19.5:9 vừa khít mọi kích thước màn hình máy tính
+        function fitPhone() {
+          if (window.innerWidth < 640) {
+            document.documentElement.style.setProperty('--phone-scale', '1');
+            return;
+          }
+          const topbar = document.querySelector('.studio-topbar');
+          const topbarH = topbar ? topbar.getBoundingClientRect().height : 56;
+          const availH = Math.max(440, window.innerHeight - topbarH - 48);
+          const availW = Math.max(320, window.innerWidth - 48);
+          const scale = Math.max(0.62, Math.min(1, availH / OUTER_H, availW / (OUTER_W + 12)));
+          document.documentElement.style.setProperty('--phone-scale', scale.toFixed(3));
+        }
+        fitPhone();
+        window.addEventListener('resize', fitPhone);
+
+        // Chuyển đổi 3 chế độ hiển thị (Ấm áp / Ban đêm / Tương phản cao)
+        const themes = ['warm', 'night', 'contrast'];
+        const themeBtns = document.querySelectorAll('[data-set-theme]');
+        function applyTheme(theme) {
+          document.body.setAttribute('data-theme', theme);
+          themeBtns.forEach((btn) => {
+            btn.classList.toggle('is-active', btn.getAttribute('data-set-theme') === theme);
+          });
+        }
+        themeBtns.forEach((btn) => {
+          btn.addEventListener('click', () => applyTheme(btn.getAttribute('data-set-theme')));
+        });
+        document.getElementById('cycleThemeBtn')?.addEventListener('click', () => {
+          const current = document.body.getAttribute('data-theme') || 'warm';
+          const next = themes[(themes.indexOf(current) + 1) % themes.length];
+          applyTheme(next);
+        });
+
+        // Tương tác xác nhận uống thuốc
+        const confirmBtn = document.getElementById('confirmDoseBtn');
+        const progressEl = document.getElementById('doseProgress');
+        confirmBtn?.addEventListener('click', () => {
+          const done = confirmBtn.classList.toggle('is-done');
+          confirmBtn.textContent = done
+            ? 'Đã xác nhận uống thuốc buổi Sáng ✓'
+            : 'Bà đã uống thuốc buổi Sáng';
+          if (progressEl) progressEl.textContent = done ? '2 / 4 buổi' : '1 / 4 buổi';
+        });
+      })();
+    </script>
+  </body>
+</html>
