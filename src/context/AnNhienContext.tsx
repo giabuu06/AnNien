@@ -81,6 +81,7 @@ import {
   ShiftReport,
   SleepQuality,
   SleepTrackerState,
+  UserProfileState,
   UserRole,
   VolunteerProfile,
   WeeklyQuotaState,
@@ -111,6 +112,12 @@ interface AnNhienContextValue {
   setAdminPinOpen: (open: boolean) => void;
   activeRole: UserRole;
   setActiveRole: (role: UserRole) => void;
+  userProfile: UserProfileState;
+  updateUserProfile: (patch: {
+    displayName?: string;
+    photoUrl?: string | null;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  resetUserProfileToGoogle: () => Promise<{ ok: boolean; error?: string }>;
   locketPosts: LocketPost[];
   reminders: Reminder[];
   companions: CompanionProfile[];
@@ -386,12 +393,60 @@ interface AnNhienContextValue {
 }
 
 const STORAGE_KEY = 'annhien_app_state_v9';
+const REAL_PREFS_PREFIX = 'annhien_real_prefs_v1_';
 
 const DEFAULT_WELCOME_CHAT: ChatMessage = {
   id: 'welcome-1',
   sender: 'model',
   content:
     'Chào bạn! Mình là Trợ lý Chăm sóc Tinh thần An Niên. Mình có thể gợi ý thực đơn cho người cao huyết áp, cách trò chuyện gần gũi cùng Ông Sơn, hoặc tìm công viên, nhà thuốc uy tín quanh Quận 3 bằng dữ liệu Google Maps thực tế.',
+};
+
+const REAL_WELCOME_CHAT: ChatMessage = {
+  id: 'welcome-real-1',
+  sender: 'model',
+  content:
+    'Chào bạn! Mình là Góc hỏi đáp An Niên. Bạn có thể hỏi về chăm sóc sức khỏe người cao tuổi, gợi ý bữa ăn nhẹ, cách trò chuyện gần gũi hoặc tìm nhà thuốc, công viên uy tín gần nhà.',
+};
+
+const createEmptyMedicationSlots = (): MedicationSlot[] => [
+  { id: 'morning', label: 'Buổi Sáng', time: '07:30', taken: false, pills: [] },
+  { id: 'noon', label: 'Buổi Trưa', time: '12:00', taken: false, pills: [] },
+  { id: 'afternoon', label: 'Buổi Chiều', time: '16:30', taken: false, pills: [] },
+  { id: 'evening', label: 'Buổi Tối', time: '20:30', taken: false, pills: [] },
+];
+
+const createEmptySleepTracker = (): SleepTrackerState => ({
+  isSleeping: false,
+  sleepStartedAt: null,
+  goalHours: 7.5,
+  history: [],
+});
+
+const EMPTY_REAL_PEER_PRIVACY: PeerPrivacyProfile = {
+  hideFromStrangerSearch: true,
+  verificationStatus: 'verified',
+  peerArea: 'TP.HCM',
+  peerHobbies: [],
+  qrPairCode: '',
+};
+
+const loadRealUserLocalPrefs = (
+  uid: string
+): {
+  medicationSlots?: MedicationSlot[];
+  seniorSettings?: SeniorDisplaySettings;
+} | null => {
+  try {
+    const raw = window.localStorage.getItem(`${REAL_PREFS_PREFIX}${uid}`);
+    if (!raw) return null;
+    return JSON.parse(raw) as {
+      medicationSlots?: MedicationSlot[];
+      seniorSettings?: SeniorDisplaySettings;
+    };
+  } catch {
+    return null;
+  }
 };
 
 const getCurrentTimeHHMM = () => {
@@ -492,7 +547,7 @@ const computeVolunteerProfile = (
 const AnNhienContext = createContext<AnNhienContextValue | null>(null);
 
 export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, getIdToken } = useAuth();
+  const { user, getIdToken, updateAuthDisplayProfile } = useAuth();
   const saved = useMemo(() => loadPersistedState(), []);
 
   const [appMode, setAppMode] = useState<AppMode>('real');
@@ -507,6 +562,30 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [connectionsSheetOpen, setConnectionsSheetOpen] = useState<boolean>(false);
   const [adminPinOpen, setAdminPinOpen] = useState<boolean>(false);
   const [activeRole, setActiveRoleState] = useState<UserRole>('senior');
+
+  // Synced User Profile (Google Account defaults + custom Display Name & Avatar)
+  const [savedProfileName, setSavedProfileName] = useState<string | null>(() => {
+    try {
+      const raw = window.localStorage.getItem('annhien_demo_profile_v1');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { displayName?: string };
+      return typeof parsed.displayName === 'string' && parsed.displayName.trim()
+        ? parsed.displayName.trim()
+        : null;
+    } catch {
+      return null;
+    }
+  });
+  const [savedProfilePhoto, setSavedProfilePhoto] = useState<string | null>(() => {
+    try {
+      const raw = window.localStorage.getItem('annhien_demo_profile_v1');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { photoUrl?: string | null };
+      return typeof parsed.photoUrl === 'string' ? parsed.photoUrl : null;
+    } catch {
+      return null;
+    }
+  });
 
   // Family & Friend Safe Connections state
   const [myPhoneNumber, setMyPhoneNumber] = useState<string | null>(
@@ -740,85 +819,222 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [isRealAuthed, authedFetch, applySafePeerOverview]);
 
+  const resetStateToEmptyReal = useCallback((uid?: string | null) => {
+    const prefs = uid ? loadRealUserLocalPrefs(uid) : null;
+    setLocketPosts([]);
+    setReminders([]);
+    setMedicationSlots(
+      prefs?.medicationSlots && prefs.medicationSlots.length === 4
+        ? prefs.medicationSlots
+        : createEmptyMedicationSlots()
+    );
+    setSeniorSettings(
+      prefs?.seniorSettings
+        ? { ...DEFAULT_SENIOR_DISPLAY_SETTINGS, ...prefs.seniorSettings }
+        : DEFAULT_SENIOR_DISPLAY_SETTINGS
+    );
+    setShifts([]);
+    setActiveShiftId('');
+    setReports([]);
+    setRatingDisputes([]);
+    setPayments([]);
+    setPayouts([]);
+    setEmergency({ active: false });
+    setVolunteer(computeVolunteerProfile(0, 0));
+    setPreferredCompanionId(null);
+    setWeeklySummary(null);
+    setSleepTracker(createEmptySleepTracker());
+    setWeeklyFreeHoursUsed(0);
+    setWeeklyCommunityHours(0);
+    setChatMessages([REAL_WELCOME_CHAT]);
+    setUnreadBadges({ senior: 0, family: 0, volunteer: 0, admin: 0 });
+    setMyPhoneNumber(null);
+    setMyInviteCode('');
+    setConnectionPrivacyMode('balanced_greeting');
+    setFriends([]);
+    setIncomingRequests([]);
+    setOutgoingRequests([]);
+    setPeerPrivacy(EMPTY_REAL_PEER_PRIVACY);
+    setPeerDirectory([]);
+    setPeerFriends([]);
+    setPeerMessages([]);
+    setPeerSuggestions([]);
+    setSafetyReports([]);
+  }, []);
+
+  const hydrateDemoStateFromStorage = useCallback(() => {
+    const localSaved = loadPersistedState();
+    setLocketPosts(localSaved?.locketPosts ?? INITIAL_LOCKET_POSTS);
+    setReminders(localSaved?.reminders ?? INITIAL_REMINDERS);
+    setMedicationSlots(
+      localSaved?.medicationSlots && localSaved.medicationSlots.length === 4
+        ? localSaved.medicationSlots
+        : INITIAL_MEDICATION_SLOTS
+    );
+    setSeniorSettings(
+      localSaved?.seniorSettings
+        ? { ...DEFAULT_SENIOR_DISPLAY_SETTINGS, ...localSaved.seniorSettings }
+        : DEFAULT_SENIOR_DISPLAY_SETTINGS
+    );
+    const demoShifts = localSaved?.shifts ?? INITIAL_SHIFTS;
+    setShifts(demoShifts);
+    setActiveShiftId(localSaved?.activeShiftId ?? demoShifts[0]?.id ?? '');
+    setReports(localSaved?.reports ?? INITIAL_REPORTS);
+    setRatingDisputes(localSaved?.ratingDisputes ?? INITIAL_RATING_DISPUTES);
+    setPayments(
+      localSaved?.payments && localSaved.payments.length > 0
+        ? localSaved.payments
+        : INITIAL_PAYMENTS
+    );
+    setPayouts(
+      localSaved?.payouts && localSaved.payouts.length > 0
+        ? localSaved.payouts
+        : INITIAL_PAYOUTS
+    );
+    setEmergency(localSaved?.emergency ?? { active: false });
+    setVolunteer(localSaved?.volunteer ?? INITIAL_VOLUNTEER_PROFILE);
+    setPreferredCompanionId(localSaved?.preferredCompanionId ?? null);
+    setWeeklySummary(localSaved?.weeklySummary ?? null);
+    setSleepTracker(
+      localSaved?.sleepTracker && Array.isArray(localSaved.sleepTracker.history)
+        ? localSaved.sleepTracker
+        : INITIAL_SLEEP_TRACKER
+    );
+    setWeeklyFreeHoursUsed(
+      typeof localSaved?.weeklyFreeHoursUsed === 'number'
+        ? localSaved.weeklyFreeHoursUsed
+        : 0
+    );
+    setWeeklyCommunityHours(
+      typeof localSaved?.weeklyCommunityHours === 'number'
+        ? localSaved.weeklyCommunityHours
+        : 0
+    );
+    setChatMessages(
+      localSaved?.chatMessages && localSaved.chatMessages.length > 0
+        ? localSaved.chatMessages.map((m) =>
+            m.id === 'welcome-1' ? DEFAULT_WELCOME_CHAT : m
+          )
+        : [DEFAULT_WELCOME_CHAT]
+    );
+    applyConnectionsOverview(localSaved?.demoConnections ?? INITIAL_DEMO_CONNECTIONS);
+    if (localSaved?.demoSafePeers) {
+      setPeerPrivacy(localSaved.demoSafePeers.peerPrivacy);
+      setPeerDirectory(localSaved.demoSafePeers.peerDirectory);
+      setPeerFriends(localSaved.demoSafePeers.peerFriends);
+      setPeerMessages(localSaved.demoSafePeers.peerMessages);
+      setPeerSuggestions(localSaved.demoSafePeers.peerSuggestions);
+      setSafetyReports(localSaved.demoSafePeers.safetyReports);
+    } else {
+      setPeerPrivacy(INITIAL_PEER_PRIVACY_PROFILE);
+      setPeerDirectory(VERIFIED_PEER_QR_DIRECTORY);
+      setPeerFriends(INITIAL_PEER_FRIENDS);
+      setPeerMessages(INITIAL_PEER_MESSAGES);
+      setPeerSuggestions(INITIAL_PEER_SUGGESTIONS);
+      setSafetyReports(INITIAL_SAFETY_REPORTS);
+    }
+  }, [applyConnectionsOverview]);
+
   const applyCloudStatePayload = useCallback(
     (data: Record<string, unknown>, syncRole: boolean) => {
       const stripAiImg = (url?: string) =>
         typeof url === 'string' && url.includes('/src/assets/images/') ? '' : (url ?? '');
-      const normalizeName = (name?: string) =>
-        (name ?? '')
-          .replace(/Chị Lan/g, 'Anh Bửu')
-          .replace(/Cháu Bi/g, 'Cháu Ân')
-          .replace(/Con gái/g, 'Con trai')
-          .replace(/Cháu ngoại/g, 'Cháu nội');
 
-      if (Array.isArray(data.locketPosts) && data.locketPosts.length > 0) {
+      if (Array.isArray(data.locketPosts)) {
         setLocketPosts(
           (data.locketPosts as LocketPost[]).map((p) => ({
             ...p,
             imageUrl: stripAiImg(p.imageUrl),
             senderAvatar: stripAiImg(p.senderAvatar),
-            senderName: normalizeName(p.senderName),
-            senderRelation: normalizeName(p.senderRelation),
           }))
         );
+      } else {
+        setLocketPosts([]);
       }
-      if (Array.isArray(data.reminders) && data.reminders.length > 0) {
-        setReminders(
-          (data.reminders as Reminder[]).map((r) => ({
-            ...r,
-            addedBy: normalizeName(r.addedBy),
-          }))
-        );
+
+      if (Array.isArray(data.reminders)) {
+        setReminders(data.reminders as Reminder[]);
+      } else {
+        setReminders([]);
       }
-      if (Array.isArray(data.shifts) && data.shifts.length > 0) {
+
+      if (Array.isArray(data.shifts)) {
         const nextShifts = data.shifts as CompanionShift[];
         setShifts(nextShifts);
         setActiveShiftId((prev) =>
-          nextShifts.some((s) => s.id === prev) ? prev : nextShifts[0].id
+          nextShifts.some((s) => s.id === prev) ? prev : (nextShifts[0]?.id ?? '')
         );
+      } else {
+        setShifts([]);
+        setActiveShiftId('');
       }
-      if (Array.isArray(data.payments)) {
-        setPayments(data.payments as PaymentTransaction[]);
-      }
-      if (Array.isArray(data.payouts)) {
-        setPayouts(data.payouts as PayoutRequest[]);
-      }
-      if (Array.isArray(data.reports)) {
-        setReports(
-          (data.reports as ShiftReport[]).map((rep) => ({
+
+      setPayments(Array.isArray(data.payments) ? (data.payments as PaymentTransaction[]) : []);
+      setPayouts(Array.isArray(data.payouts) ? (data.payouts as PayoutRequest[]) : []);
+
+      const nextReports = Array.isArray(data.reports)
+        ? (data.reports as ShiftReport[]).map((rep) => ({
             ...rep,
             companionAvatar: stripAiImg(rep.companionAvatar),
           }))
-        );
-      }
-      if (Array.isArray(data.ratingDisputes)) {
-        setRatingDisputes(data.ratingDisputes as RatingDispute[]);
-      }
-      if (typeof data.volunteerHours === 'number') {
-        setVolunteer(computeVolunteerProfile(data.volunteerHours));
-      }
-      if (typeof data.weeklyFreeHoursUsed === 'number') {
-        setWeeklyFreeHoursUsed(data.weeklyFreeHoursUsed);
-      }
-      if (typeof data.weeklyCommunityHours === 'number') {
-        setWeeklyCommunityHours(data.weeklyCommunityHours);
-      }
-      if (typeof data.preferredCompanionId === 'string') {
-        setPreferredCompanionId(data.preferredCompanionId);
-      }
-      if (data.weeklySummary) {
-        setWeeklySummary(data.weeklySummary as WeeklySummaryData);
-      }
+        : [];
+      setReports(nextReports);
+
+      setRatingDisputes(
+        Array.isArray(data.ratingDisputes) ? (data.ratingDisputes as RatingDispute[]) : []
+      );
+
+      const nextHours = typeof data.volunteerHours === 'number' ? data.volunteerHours : 0;
+      const nextRating = calculateEffectiveCtvRating(nextReports, 0, 0);
+      setVolunteer(computeVolunteerProfile(nextHours, nextRating));
+
+      setWeeklyFreeHoursUsed(
+        typeof data.weeklyFreeHoursUsed === 'number' ? data.weeklyFreeHoursUsed : 0
+      );
+      setWeeklyCommunityHours(
+        typeof data.weeklyCommunityHours === 'number' ? data.weeklyCommunityHours : 0
+      );
+      setPreferredCompanionId(
+        typeof data.preferredCompanionId === 'string' ? data.preferredCompanionId : null
+      );
+      setWeeklySummary(
+        data.weeklySummary ? (data.weeklySummary as WeeklySummaryData) : null
+      );
+
       const sleepObj = data.sleepTracker as SleepTrackerState | undefined;
       if (sleepObj && Array.isArray(sleepObj.history)) {
         setSleepTracker(sleepObj);
+      } else {
+        setSleepTracker(createEmptySleepTracker());
       }
-      if (data.emergency) {
-        setEmergency(data.emergency as EmergencyState);
-      }
+
+      setEmergency(
+        data.emergency ? (data.emergency as EmergencyState) : { active: false }
+      );
+
       if (Array.isArray(data.chatMessages) && data.chatMessages.length > 0) {
-        setChatMessages([DEFAULT_WELCOME_CHAT, ...(data.chatMessages as ChatMessage[])]);
+        setChatMessages([REAL_WELCOME_CHAT, ...(data.chatMessages as ChatMessage[])]);
+      } else {
+        setChatMessages([REAL_WELCOME_CHAT]);
       }
+
+      if (data.userProfile && typeof data.userProfile === 'object') {
+        const prof = data.userProfile as {
+          displayName?: string | null;
+          photoUrl?: string | null;
+        };
+        if (typeof prof.displayName === 'string' && prof.displayName.trim()) {
+          setSavedProfileName(prof.displayName.trim());
+        } else {
+          setSavedProfileName(null);
+        }
+        if (prof.photoUrl !== undefined && prof.photoUrl !== null) {
+          setSavedProfilePhoto(String(prof.photoUrl));
+        } else {
+          setSavedProfilePhoto(null);
+        }
+      }
+
       if (syncRole) {
         if (
           data.accountRole === 'senior' ||
@@ -911,16 +1127,41 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setAccountRole(null);
       setCloudStateLoaded(false);
       setAdminToken(null);
-      applyConnectionsOverview(INITIAL_DEMO_CONNECTIONS);
-      setPeerPrivacy(INITIAL_PEER_PRIVACY_PROFILE);
-      setPeerDirectory(VERIFIED_PEER_QR_DIRECTORY);
-      setPeerFriends(INITIAL_PEER_FRIENDS);
-      setPeerMessages(INITIAL_PEER_MESSAGES);
-      setPeerSuggestions(INITIAL_PEER_SUGGESTIONS);
-      setSafetyReports(INITIAL_SAFETY_REPORTS);
+      try {
+        const raw = window.localStorage.getItem('annhien_demo_profile_v1');
+        if (raw) {
+          const parsed = JSON.parse(raw) as {
+            displayName?: string | null;
+            photoUrl?: string | null;
+          };
+          setSavedProfileName(
+            typeof parsed.displayName === 'string' && parsed.displayName.trim()
+              ? parsed.displayName.trim()
+              : null
+          );
+          setSavedProfilePhoto(
+            typeof parsed.photoUrl === 'string' ? parsed.photoUrl : null
+          );
+        } else {
+          setSavedProfileName(null);
+          setSavedProfilePhoto(null);
+        }
+      } catch {
+        setSavedProfileName(null);
+        setSavedProfilePhoto(null);
+      }
+      hydrateDemoStateFromStorage();
       return;
     }
+
+    // Independent Google account signed in: wipe any prior Demo/previous-account state immediately
     setAppMode('real');
+    setAccountRole(null);
+    setAdminToken(null);
+    setSavedProfileName(null);
+    setSavedProfilePhoto(null);
+    resetStateToEmptyReal(userUid);
+
     let cancelled = false;
     setCloudStateLoaded(false);
 
@@ -953,7 +1194,13 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
         } catch {
           // ignore
         }
-        showToast(`Xin chào ${userDisplayName || 'bạn'} · Đã đồng bộ hồ sơ An Niên`, 'safe');
+        const greetedName =
+          (data.userProfile &&
+          typeof data.userProfile.displayName === 'string' &&
+          data.userProfile.displayName.trim()
+            ? data.userProfile.displayName.trim()
+            : userDisplayName) || 'bạn';
+        showToast(`Xin chào ${greetedName} · Tài khoản độc lập đã sẵn sàng`, 'safe');
       } catch {
         if (!cancelled) setCloudStateLoaded(true);
       }
@@ -968,13 +1215,32 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     userDisplayName,
     authedFetch,
     showToast,
+    resetStateToEmptyReal,
+    hydrateDemoStateFromStorage,
     applyCloudStatePayload,
     applyConnectionsOverview,
     applySafePeerOverview,
   ]);
 
-  // Persist local cache (strip transient blob audio URLs cleanly; fallback if quota exceeded)
+  // Persist Demo cache ONLY in Demo mode, and per-UID local preferences ONLY in Real mode
   useEffect(() => {
+    if (appMode === 'real') {
+      if (userUid && cloudStateLoaded) {
+        try {
+          window.localStorage.setItem(
+            `${REAL_PREFS_PREFIX}${userUid}`,
+            JSON.stringify({
+              medicationSlots,
+              seniorSettings,
+            })
+          );
+        } catch {
+          // ignore
+        }
+      }
+      return;
+    }
+
     const buildPayload = (includePostVoice: boolean): PersistedState => {
       const sanitizedPosts = locketPosts.map((p) => {
         const keepVoice =
@@ -1007,26 +1273,22 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
         weeklyFreeHoursUsed,
         weeklyCommunityHours,
         chatMessages,
-        demoConnections: !isRealAuthed
-          ? {
-              myPhoneNumber,
-              myInviteCode,
-              connectionPrivacyMode,
-              friends,
-              incomingRequests,
-              outgoingRequests,
-            }
-          : saved?.demoConnections,
-        demoSafePeers: !isRealAuthed
-          ? {
-              peerPrivacy,
-              peerDirectory,
-              peerFriends,
-              peerMessages: peerMessages.map(({ audioUrl: _drop, ...rest }) => rest),
-              peerSuggestions,
-              safetyReports,
-            }
-          : saved?.demoSafePeers,
+        demoConnections: {
+          myPhoneNumber,
+          myInviteCode,
+          connectionPrivacyMode,
+          friends,
+          incomingRequests,
+          outgoingRequests,
+        },
+        demoSafePeers: {
+          peerPrivacy,
+          peerDirectory,
+          peerFriends,
+          peerMessages: peerMessages.map(({ audioUrl: _drop, ...rest }) => rest),
+          peerSuggestions,
+          safetyReports,
+        },
       };
     };
 
@@ -1040,6 +1302,9 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     }
   }, [
+    appMode,
+    userUid,
+    cloudStateLoaded,
     locketPosts,
     reminders,
     medicationSlots,
@@ -1058,21 +1323,18 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     weeklyFreeHoursUsed,
     weeklyCommunityHours,
     chatMessages,
-    isRealAuthed,
     myPhoneNumber,
     myInviteCode,
     connectionPrivacyMode,
     friends,
     incomingRequests,
     outgoingRequests,
-    saved?.demoConnections,
     peerPrivacy,
     peerDirectory,
     peerFriends,
     peerMessages,
     peerSuggestions,
     safetyReports,
-    saved?.demoSafePeers,
   ]);
 
   const volunteerWallet = useMemo(() => {
@@ -1088,8 +1350,8 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const totalWithdrawn = payouts
       .filter((p) => p.status === 'paid')
       .reduce((sum, p) => sum + p.amount, 0);
-    const totalLifetimeEarned =
-      VOLUNTEER_BASE_COMPLETED_EARNINGS + completedShiftEarnings;
+    const baseEarnings = appMode === 'demo' ? VOLUNTEER_BASE_COMPLETED_EARNINGS : 0;
+    const totalLifetimeEarned = baseEarnings + completedShiftEarnings;
     const availableBalance = Math.max(
       0,
       totalLifetimeEarned - pendingWithdrawals - totalWithdrawn
@@ -1101,11 +1363,14 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
       totalWithdrawn,
       totalLifetimeEarned,
     };
-  }, [shifts, payouts]);
+  }, [appMode, shifts, payouts]);
 
   const volunteerEffectiveRating = useMemo(
-    () => calculateEffectiveCtvRating(reports),
-    [reports]
+    () =>
+      appMode === 'demo'
+        ? calculateEffectiveCtvRating(reports)
+        : calculateEffectiveCtvRating(reports, 0, 0),
+    [appMode, reports]
   );
 
   const volunteerTier = useMemo<CtvTierEvaluation>(
@@ -1113,10 +1378,163 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [volunteer.totalHours, volunteerEffectiveRating]
   );
 
-  const resolvedVolunteer = useMemo<VolunteerProfile>(
-    () => computeVolunteerProfile(volunteer.totalHours, volunteerEffectiveRating),
-    [volunteer.totalHours, volunteerEffectiveRating]
+  const userProfile = useMemo<UserProfileState>(() => {
+    const rawGoogleName =
+      user?.displayName?.trim() ||
+      (user?.email && user.email.includes('@') ? user.email.split('@')[0] : null);
+    const rawGooglePhoto = user?.photoURL?.trim() || null;
+
+    if (user) {
+      const resolvedName = savedProfileName?.trim() || rawGoogleName || 'Người dùng An Niên';
+      const resolvedPhoto =
+        savedProfilePhoto !== null ? savedProfilePhoto : (rawGooglePhoto ?? '');
+      return {
+        displayName: resolvedName,
+        photoUrl: resolvedPhoto,
+        email: user.email || '',
+        googleDisplayName: rawGoogleName,
+        googlePhotoUrl: rawGooglePhoto,
+        isCustomName: Boolean(rawGoogleName && resolvedName !== rawGoogleName),
+        isCustomPhoto: Boolean(
+          savedProfilePhoto !== null && savedProfilePhoto !== (rawGooglePhoto ?? '')
+        ),
+        isSignedIn: true,
+      };
+    }
+
+    return {
+      displayName: savedProfileName?.trim() || '',
+      photoUrl: savedProfilePhoto ?? '',
+      email: '',
+      googleDisplayName: null,
+      googlePhotoUrl: null,
+      isCustomName: Boolean(savedProfileName?.trim()),
+      isCustomPhoto: Boolean(savedProfilePhoto !== null && savedProfilePhoto !== ''),
+      isSignedIn: false,
+    };
+  }, [user, savedProfileName, savedProfilePhoto]);
+
+  const updateUserProfile: AnNhienContextValue['updateUserProfile'] = useCallback(
+    async (patch) => {
+      let nextName = savedProfileName;
+      if (patch.displayName !== undefined) {
+        const cleaned = patch.displayName.trim().replace(/\s+/g, ' ');
+        if (cleaned.length < 2 || cleaned.length > 60) {
+          return { ok: false, error: 'Tên hiển thị cần từ 2 đến 60 ký tự.' };
+        }
+        nextName = cleaned;
+      }
+
+      let nextPhoto = savedProfilePhoto;
+      if (patch.photoUrl !== undefined) {
+        nextPhoto = patch.photoUrl === null ? '' : patch.photoUrl.trim();
+      }
+
+      if (user) {
+        try {
+          const res = await authedFetch('/api/profile', {
+            method: 'PUT',
+            body: JSON.stringify({
+              ...(patch.displayName !== undefined ? { displayName: nextName } : {}),
+              ...(patch.photoUrl !== undefined ? { photoUrl: nextPhoto } : {}),
+            }),
+          });
+          if (!res) {
+            return { ok: false, error: 'Chưa xác thực được tài khoản Google.' };
+          }
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            return {
+              ok: false,
+              error: String(data?.error || 'Không thể lưu thay đổi hồ sơ.'),
+            };
+          }
+
+          if (data?.profile) {
+            if (typeof data.profile.displayName === 'string' && data.profile.displayName.trim()) {
+              setSavedProfileName(data.profile.displayName.trim());
+            }
+            if (data.profile.photoUrl !== undefined && data.profile.photoUrl !== null) {
+              setSavedProfilePhoto(String(data.profile.photoUrl));
+            }
+          } else {
+            if (patch.displayName !== undefined) setSavedProfileName(nextName);
+            if (patch.photoUrl !== undefined) setSavedProfilePhoto(nextPhoto);
+          }
+
+          await updateAuthDisplayProfile({
+            displayName: patch.displayName !== undefined ? (nextName ?? undefined) : undefined,
+            photoURL:
+              patch.photoUrl !== undefined && nextPhoto && nextPhoto.startsWith('https://')
+                ? nextPhoto
+                : undefined,
+          });
+          showToast('Đã cập nhật ảnh đại diện và hồ sơ của bạn', 'safe');
+          return { ok: true };
+        } catch {
+          return { ok: false, error: 'Kết nối máy chủ bị gián đoạn, vui lòng thử lại.' };
+        }
+      }
+
+      // Demo mode local persistence
+      if (patch.displayName !== undefined) setSavedProfileName(nextName);
+      if (patch.photoUrl !== undefined) setSavedProfilePhoto(nextPhoto);
+      try {
+        window.localStorage.setItem(
+          'annhien_demo_profile_v1',
+          JSON.stringify({ displayName: nextName, photoUrl: nextPhoto })
+        );
+      } catch {
+        // ignore quota errors
+      }
+      showToast('Đã cập nhật ảnh đại diện và tên hiển thị', 'safe');
+      return { ok: true };
+    },
+    [
+      user,
+      savedProfileName,
+      savedProfilePhoto,
+      authedFetch,
+      updateAuthDisplayProfile,
+      showToast,
+    ]
   );
+
+  const resetUserProfileToGoogle: AnNhienContextValue['resetUserProfileToGoogle'] =
+    useCallback(async () => {
+      if (!user) {
+        setSavedProfileName(null);
+        setSavedProfilePhoto(null);
+        try {
+          window.localStorage.removeItem('annhien_demo_profile_v1');
+        } catch {
+          // ignore
+        }
+        showToast('Đã khôi phục hồ sơ mặc định', 'safe');
+        return { ok: true };
+      }
+
+      const googleName =
+        user.displayName?.trim() ||
+        (user.email && user.email.includes('@') ? user.email.split('@')[0] : 'Người dùng An Niên');
+      const googlePhoto = user.photoURL?.trim() || '';
+      return updateUserProfile({
+        displayName: googleName,
+        photoUrl: googlePhoto,
+      });
+    }, [user, updateUserProfile, showToast]);
+
+  const resolvedVolunteer = useMemo<VolunteerProfile>(() => {
+    const base = computeVolunteerProfile(volunteer.totalHours, volunteerEffectiveRating);
+    if (userProfile.isSignedIn || userProfile.isCustomName || userProfile.isCustomPhoto) {
+      return {
+        ...base,
+        name: userProfile.displayName || base.name,
+        avatar: userProfile.photoUrl || base.avatar,
+      };
+    }
+    return base;
+  }, [volunteer.totalHours, volunteerEffectiveRating, userProfile]);
 
   const liveCompanions = useMemo<CompanionProfile[]>(
     () =>
@@ -1167,24 +1585,8 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const enterDemoMode = () => {
     setAppMode('demo');
-    const localSaved = loadPersistedState();
-    applyConnectionsOverview(localSaved?.demoConnections ?? INITIAL_DEMO_CONNECTIONS);
-    if (localSaved?.demoSafePeers) {
-      setPeerPrivacy(localSaved.demoSafePeers.peerPrivacy);
-      setPeerDirectory(localSaved.demoSafePeers.peerDirectory);
-      setPeerFriends(localSaved.demoSafePeers.peerFriends);
-      setPeerMessages(localSaved.demoSafePeers.peerMessages);
-      setPeerSuggestions(localSaved.demoSafePeers.peerSuggestions);
-      setSafetyReports(localSaved.demoSafePeers.safetyReports);
-    } else {
-      setPeerPrivacy(INITIAL_PEER_PRIVACY_PROFILE);
-      setPeerDirectory(VERIFIED_PEER_QR_DIRECTORY);
-      setPeerFriends(INITIAL_PEER_FRIENDS);
-      setPeerMessages(INITIAL_PEER_MESSAGES);
-      setPeerSuggestions(INITIAL_PEER_SUGGESTIONS);
-      setSafetyReports(INITIAL_SAFETY_REPORTS);
-    }
-    showToast('Đang mở Chế độ Demo 4 vai trò', 'default');
+    hydrateDemoStateFromStorage();
+    showToast('Đang mở Chế độ Xem thử Demo (tách biệt với tài khoản thật)', 'default');
   };
 
   const exitDemoMode = () => {
@@ -1193,20 +1595,29 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setActiveRoleState(accountRole);
     }
     if (userUid) {
-      void authedFetch('/api/friends')
-        .then((res) => (res && res.ok ? res.json() : null))
-        .then((data) => {
-          if (data) applyConnectionsOverview(data);
-        })
-        .catch(() => {});
-      void authedFetch('/api/peers')
-        .then((res) => (res && res.ok ? res.json() : null))
-        .then((data) => {
-          if (data) applySafePeerOverview(data);
+      resetStateToEmptyReal(userUid);
+      void Promise.all([
+        authedFetch('/api/state'),
+        authedFetch('/api/friends'),
+        authedFetch('/api/peers'),
+      ])
+        .then(async ([stateRes, friendsRes, peersRes]) => {
+          if (stateRes && stateRes.ok) {
+            const stateData = await stateRes.json();
+            applyCloudStatePayload(stateData, true);
+          }
+          if (friendsRes && friendsRes.ok) {
+            const friendsData = await friendsRes.json();
+            applyConnectionsOverview(friendsData);
+          }
+          if (peersRes && peersRes.ok) {
+            const peersData = await peersRes.json();
+            applySafePeerOverview(peersData);
+          }
         })
         .catch(() => {});
     }
-    showToast('Đã quay về Chế độ Người dùng thật', 'safe');
+    showToast('Đã quay về tài khoản độc lập của bạn', 'safe');
   };
 
   const unlockAdminWithToken = (token: string) => {
@@ -1215,24 +1626,45 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setActiveRoleState('admin');
     setAdminPinOpen(false);
     setUnreadBadges((prev) => ({ ...prev, admin: 0 }));
+    if (isRealAuthed) {
+      void authedFetch('/api/account/role', {
+        method: 'PATCH',
+        headers: { 'X-Admin-Token': token },
+        body: JSON.stringify({ role: 'admin' }),
+      }).catch(() => {});
+    }
     showToast('Đã xác thực mã PIN · Chào mừng Quản trị viên', 'safe');
   };
 
   const selectAccountRole = async (
-    role: UserRole
+    role: UserRole,
+    adminTokenOverride?: string
   ): Promise<boolean> => {
     if (appMode === 'demo' || !user) {
       setActiveRole(role);
       return true;
     }
 
+    const resolvedAdminToken = adminTokenOverride ?? adminToken;
+    if (role === 'admin' && !resolvedAdminToken) {
+      setAdminPinOpen(true);
+      return false;
+    }
+
     try {
       const res = await authedFetch('/api/account/role', {
         method: 'PATCH',
+        headers:
+          role === 'admin' && resolvedAdminToken
+            ? { 'X-Admin-Token': resolvedAdminToken }
+            : undefined,
         body: JSON.stringify({ role }),
       });
       if (!res || !res.ok) {
         const data = await res?.json().catch(() => ({}));
+        if (data?.requiresAdminPin) {
+          setAdminPinOpen(true);
+        }
         showToast(data?.error || 'Không thể lưu vai trò tài khoản.', 'default');
         return false;
       }
@@ -1244,7 +1676,7 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
         volunteer: 'Cộng tác viên Sinh viên',
         admin: 'Quản trị viên (Admin)',
       };
-      showToast(`Đã lưu vai trò: ${roleNames[role]}`, 'safe');
+      showToast(`Đã chọn vai trò cho tài khoản: ${roleNames[role]}`, 'safe');
       return true;
     } catch {
       showToast('Mất kết nối máy chủ khi lưu vai trò.', 'default');
@@ -1260,9 +1692,14 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
       )
     );
     bumpBadge(['family']);
-    showToast(`Đã ghi nhận lúc ${nowStr} và báo cho Anh Bửu`, 'safe');
+    showToast(
+      appMode === 'demo'
+        ? `Đã ghi nhận lúc ${nowStr} và báo cho Anh Bửu`
+        : `Đã ghi nhận hoàn thành lúc ${nowStr}`,
+      'safe'
+    );
 
-    if (user && !Number.isNaN(Number(id))) {
+    if (user && appMode === 'real' && !Number.isNaN(Number(id))) {
       void authedFetch(`/api/reminders/${id}/complete`, {
         method: 'POST',
         body: JSON.stringify({ completedAt: nowStr }),
@@ -1289,7 +1726,9 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (nextTaken) {
       bumpBadge(['family']);
       showToast(
-        `Đã xác nhận uống thuốc ${targetSlot.label} lúc ${nowStr} & báo cho Anh Bửu`,
+        appMode === 'demo'
+          ? `Đã xác nhận uống thuốc ${targetSlot.label} lúc ${nowStr} & báo cho Anh Bửu`
+          : `Đã xác nhận uống thuốc ${targetSlot.label} lúc ${nowStr}`,
         'safe'
       );
     } else {
@@ -1388,6 +1827,8 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const cleanTime = time.trim() || '14:00';
     const cleanTitle = title.trim();
     if (!cleanTitle) return;
+    const creatorName =
+      appMode === 'demo' ? 'Anh Bửu' : userProfile.displayName || 'Gia đình';
     const tempId = `rem-${Date.now()}`;
     const newItem: Reminder = {
       id: tempId,
@@ -1396,15 +1837,20 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
       note: note?.trim() || undefined,
       category,
       completed: false,
-      addedBy: 'Anh Bửu',
+      addedBy: creatorName,
     };
     setReminders((prev) =>
       [...prev, newItem].sort((a, b) => a.time.localeCompare(b.time))
     );
     bumpBadge(['senior']);
-    showToast('Đã thêm lịch nhắc lên máy Ông Sơn', 'safe');
+    showToast(
+      appMode === 'demo'
+        ? 'Đã thêm lịch nhắc lên máy Ông Sơn'
+        : 'Đã lưu lịch nhắc mới vào tài khoản',
+      'safe'
+    );
 
-    if (user) {
+    if (user && appMode === 'real') {
       void authedFetch('/api/reminders', {
         method: 'POST',
         body: JSON.stringify({
@@ -1412,7 +1858,7 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
           title: cleanTitle,
           note: note?.trim() || undefined,
           category,
-          addedBy: 'Anh Bửu',
+          addedBy: creatorName,
         }),
       })
         .then((res) => (res && res.ok ? res.json() : null))
@@ -1456,12 +1902,16 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     bumpBadge(['senior']);
     showToast(
       voice
-        ? `Đã gửi ảnh & voice của ${senderName} lên Locket Ông Sơn`
-        : 'Đã gửi ảnh & lời nhắn tới Locket của Ông Sơn',
+        ? appMode === 'demo'
+          ? `Đã gửi ảnh & voice của ${senderName} lên Locket Ông Sơn`
+          : `Đã gửi ảnh & voice của ${senderName} lên Locket gia đình`
+        : appMode === 'demo'
+          ? 'Đã gửi ảnh & lời nhắn tới Locket của Ông Sơn'
+          : 'Đã gửi ảnh & lời nhắn tới Locket gia đình',
       'safe'
     );
 
-    if (user) {
+    if (isRealAuthed) {
       void authedFetch('/api/locket', {
         method: 'POST',
         body: JSON.stringify({
@@ -1496,10 +1946,14 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const cleanTranscript = transcript.trim();
     if (!cleanTranscript) return;
     const createdAtLabel = `${getCurrentTimeHHMM()} hôm nay`;
+    const resolvedSeniorSender =
+      userProfile.isSignedIn || userProfile.isCustomName
+        ? userProfile.displayName
+        : 'Ông Sơn';
     const newReply: LocketVoiceReply = {
       id: `reply-${Date.now()}`,
       locketPostId,
-      senderName: 'Ông Sơn',
+      senderName: resolvedSeniorSender,
       transcript: cleanTranscript,
       durationSec: Math.max(1, Math.round(durationSec)),
       audioUrl,
@@ -1514,14 +1968,14 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
       )
     );
     bumpBadge(['family']);
-    showToast('Đã gửi lời nhắn thoại của Ông tới Anh Bửu & Cháu Ân', 'safe');
+    showToast(`Đã gửi lời nhắn thoại của ${resolvedSeniorSender} tới gia đình`, 'safe');
 
-    if (user) {
+    if (isRealAuthed) {
       void authedFetch('/api/locket-replies', {
         method: 'POST',
         body: JSON.stringify({
           locketPostId,
-          senderName: 'Ông Sơn',
+          senderName: resolvedSeniorSender,
           transcript: cleanTranscript,
           durationSec: newReply.durationSec,
           createdAtLabel,
@@ -1569,7 +2023,7 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
       'safe'
     );
 
-    if (user && !Number.isNaN(Number(reportId))) {
+    if (isRealAuthed && !Number.isNaN(Number(reportId))) {
       void authedFetch(`/api/reports/${reportId}/review`, {
         method: 'PATCH',
         body: JSON.stringify({
@@ -1984,12 +2438,19 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const persistSleepTracker = (nextState: SleepTrackerState) => {
     setSleepTracker(nextState);
-    if (user) {
+    if (user && appMode === 'real') {
       void authedFetch('/api/sleep', {
         method: 'POST',
         body: JSON.stringify({ sleepTracker: nextState }),
       }).catch(() => {});
     }
+  };
+
+  const buildTodayDateShort = () => {
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, '0');
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    return `${dd}/${mm}`;
   };
 
   const toggleElderSleep = () => {
@@ -2001,7 +2462,12 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
         sleepStartedAt: new Date().toISOString(),
       };
       persistSleepTracker(next);
-      showToast(`Đã ghi nhận Ông Sơn bắt đầu ngủ lúc ${nowTime}`, 'safe');
+      showToast(
+        appMode === 'demo'
+          ? `Đã ghi nhận Ông Sơn bắt đầu ngủ lúc ${nowTime}`
+          : `Đã ghi nhận giờ bắt đầu ngủ lúc ${nowTime}`,
+        'safe'
+      );
     } else {
       const started = sleepTracker.sleepStartedAt
         ? new Date(sleepTracker.sleepStartedAt)
@@ -2016,24 +2482,36 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const elapsedMin = started
         ? Math.max(1, Math.round((Date.now() - started.getTime()) / 60000))
         : 450;
-      // If toggled within a quick demo (< 30 min), preserve realistic overnight duration or add elapsed minutes
       const lastEntry = sleepTracker.history[sleepTracker.history.length - 1];
       const nextMinutes =
         elapsedMin >= 30
           ? Math.min(14 * 60, elapsedMin)
-          : lastEntry?.durationMinutes ?? 465;
+          : lastEntry?.durationMinutes ?? Math.max(30, elapsedMin);
 
-      const updatedHistory = sleepTracker.history.map((item, idx) =>
-        idx === sleepTracker.history.length - 1
-          ? {
-              ...item,
-              bedTime: elapsedMin >= 30 ? bedStr : item.bedTime,
-              wakeTime: nowTime,
-              durationMinutes: nextMinutes,
-              quality: computeSleepQuality(nextMinutes),
-            }
-          : item
-      );
+      const updatedHistory =
+        sleepTracker.history.length > 0
+          ? sleepTracker.history.map((item, idx) =>
+              idx === sleepTracker.history.length - 1
+                ? {
+                    ...item,
+                    bedTime: elapsedMin >= 30 ? bedStr : item.bedTime,
+                    wakeTime: nowTime,
+                    durationMinutes: nextMinutes,
+                    quality: computeSleepQuality(nextMinutes),
+                  }
+                : item
+            )
+          : [
+              {
+                id: `sleep-${Date.now()}`,
+                dayLabel: 'Hôm nay',
+                dateShort: buildTodayDateShort(),
+                bedTime: bedStr,
+                wakeTime: nowTime,
+                durationMinutes: nextMinutes,
+                quality: computeSleepQuality(nextMinutes),
+              },
+            ];
 
       const next: SleepTrackerState = {
         ...sleepTracker,
@@ -2042,7 +2520,12 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
         history: updatedHistory,
       };
       persistSleepTracker(next);
-      showToast(`Đã cập nhật Ông Sơn thức dậy lúc ${nowTime}`, 'safe');
+      showToast(
+        appMode === 'demo'
+          ? `Đã cập nhật Ông Sơn thức dậy lúc ${nowTime}`
+          : `Đã ghi nhận thức dậy lúc ${nowTime}`,
+        'safe'
+      );
     }
   };
 
@@ -2050,17 +2533,30 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const cleanBed = bedTime.trim() || '21:45';
     const cleanWake = wakeTime.trim() || '05:30';
     const durationMinutes = computeOvernightMinutes(cleanBed, cleanWake);
-    const updatedHistory = sleepTracker.history.map((item, idx) =>
-      idx === sleepTracker.history.length - 1
-        ? {
-            ...item,
-            bedTime: cleanBed,
-            wakeTime: cleanWake,
-            durationMinutes,
-            quality: computeSleepQuality(durationMinutes),
-          }
-        : item
-    );
+    const updatedHistory =
+      sleepTracker.history.length > 0
+        ? sleepTracker.history.map((item, idx) =>
+            idx === sleepTracker.history.length - 1
+              ? {
+                  ...item,
+                  bedTime: cleanBed,
+                  wakeTime: cleanWake,
+                  durationMinutes,
+                  quality: computeSleepQuality(durationMinutes),
+                }
+              : item
+          )
+        : [
+            {
+              id: `sleep-${Date.now()}`,
+              dayLabel: 'Hôm nay',
+              dateShort: buildTodayDateShort(),
+              bedTime: cleanBed,
+              wakeTime: cleanWake,
+              durationMinutes,
+              quality: computeSleepQuality(durationMinutes),
+            },
+          ];
     const next: SleepTrackerState = {
       ...sleepTracker,
       isSleeping: false,
@@ -2070,7 +2566,7 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     persistSleepTracker(next);
     const hrs = Math.floor(durationMinutes / 60);
     const mins = durationMinutes % 60;
-    showToast(`Đã cập nhật giấc ngủ hôm nay: ${hrs}g ${mins}p`, 'safe');
+    showToast(`Đã lưu giấc ngủ hôm nay: ${hrs}g ${mins}p`, 'safe');
   };
 
   const generateWeeklySummary = async () => {
@@ -2166,13 +2662,19 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ? `Suất ưu đãi ${durationHours}h miễn phí/tuần`
       : packageName;
 
+    const resolvedElderName =
+      appMode === 'demo' ? 'Ông Mai Thái Sơn' : 'Người thân trong gia đình';
+    const resolvedDistrict = appMode === 'demo' ? 'Quận 3, TP.HCM' : 'TP.HCM';
+    const resolvedAddress =
+      appMode === 'demo' ? '142/8 Võ Văn Tần, P.6, Quận 3' : 'Địa chỉ gia đình';
+
     const tempShiftId = `shift-${Date.now()}`;
     const newShift: CompanionShift = {
       id: tempShiftId,
-      elderName: 'Ông Mai Thái Sơn',
+      elderName: resolvedElderName,
       elderAge: 74,
-      district: 'Quận 3, TP.HCM',
-      address: '142/8 Võ Văn Tần, P.6, Quận 3',
+      district: resolvedDistrict,
+      address: resolvedAddress,
       dateLabel,
       timeRange,
       compensation: shiftPricing.companionPayoutPerSession,
@@ -2180,8 +2682,8 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
       notes:
         note?.trim() ||
         (isFreeQuota
-          ? `Suất ưu đãi ${durationHours} giờ miễn phí tuần này của Ông Sơn · An Niên tài trợ bảo hiểm mini 2.000đ.`
-          : 'Ông thích nói chuyện vui vẻ, đi bộ chậm rãi. Lưu ý nhắc ông uống đủ nước ấm.'),
+          ? `Suất ưu đãi ${durationHours} giờ miễn phí tuần này · An Niên tài trợ bảo hiểm mini 2.000đ.`
+          : 'Trò chuyện vui vẻ, đi bộ nhẹ nhàng và nhắc uống đủ nước ấm.'),
       companionId: comp.id,
       status: 'upcoming',
       shiftType: isFreeQuota ? 'community' : 'paid',
@@ -2202,7 +2704,7 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
       id: tempPaymentId,
       paymentCode: resolvedCode,
       shiftId: tempShiftId,
-      elderName: 'Ông Mai Thái Sơn',
+      elderName: resolvedElderName,
       companionId: comp.id,
       companionName: comp.name,
       packageName: resolvedPackageName,
@@ -2237,7 +2739,7 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
       'safe'
     );
 
-    if (user) {
+    if (isRealAuthed) {
       void authedFetch('/api/shifts', {
         method: 'POST',
         body: JSON.stringify(newShift),
@@ -2293,7 +2795,7 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     bumpBadge(['family', 'senior']);
     showToast(`Đã đối soát thành công giao dịch ${target.paymentCode}`, 'safe');
 
-    if (user && !Number.isNaN(Number(paymentId))) {
+    if (isRealAuthed && !Number.isNaN(Number(paymentId))) {
       void authedFetch(`/api/payments/${paymentId}/verify`, {
         method: 'PATCH',
         body: JSON.stringify({ verifiedAt }),
@@ -2302,7 +2804,7 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const refreshVolunteerWallet = async (): Promise<boolean> => {
-    if (!user) {
+    if (!isRealAuthed) {
       showToast('Số dư ví đã được cập nhật mới nhất', 'safe');
       return true;
     }
@@ -2372,7 +2874,7 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
       createdAt,
     };
 
-    if (user) {
+    if (isRealAuthed) {
       try {
         const res = await authedFetch('/api/payouts', {
           method: 'POST',
@@ -2464,7 +2966,7 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
       decision === 'paid' ? 'safe' : 'default'
     );
 
-    if (user && !Number.isNaN(Number(payoutId))) {
+    if (isRealAuthed && !Number.isNaN(Number(payoutId))) {
       void authedFetch(`/api/payouts/${payoutId}/status`, {
         method: 'PATCH',
         body: JSON.stringify({
@@ -2489,7 +2991,7 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     bumpBadge(['admin']);
     showToast('Đã xác nhận quy định & nhận ca đồng hành thành công', 'safe');
 
-    if (user && !Number.isNaN(Number(shiftId))) {
+    if (isRealAuthed && !Number.isNaN(Number(shiftId))) {
       void authedFetch(`/api/shifts/${shiftId}`, {
         method: 'PATCH',
         body: JSON.stringify({ status: 'upcoming', volunteerPolicyAccepted: true }),
@@ -2525,7 +3027,7 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
       'safe'
     );
 
-    if (user && !Number.isNaN(Number(shiftId))) {
+    if (isRealAuthed && !Number.isNaN(Number(shiftId))) {
       void authedFetch(`/api/shifts/${shiftId}`, {
         method: 'PATCH',
         body: JSON.stringify({
@@ -2551,7 +3053,7 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     );
     showToast(`Đã ghi nhận Check-out lúc ${nowStr}. Hãy gửi báo cáo cuối buổi!`, 'default');
 
-    if (user && !Number.isNaN(Number(shiftId))) {
+    if (isRealAuthed && !Number.isNaN(Number(shiftId))) {
       void authedFetch(`/api/shifts/${shiftId}`, {
         method: 'PATCH',
         body: JSON.stringify({ checkedOutAt: nowStr }),
@@ -2638,7 +3140,7 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
     showToast(toastMsg, 'safe');
 
-    if (user) {
+    if (isRealAuthed) {
       void authedFetch('/api/reports', {
         method: 'POST',
         body: JSON.stringify({
@@ -2686,7 +3188,7 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
       showToast('Đã gửi tín hiệu hỗ trợ kín đáo tới tổng đài An Niên', 'sos');
     }
 
-    if (user) {
+    if (isRealAuthed) {
       void authedFetch('/api/emergency', {
         method: 'POST',
         body: JSON.stringify({ active: true, triggeredAt: nowStr, triggeredBy: by }),
@@ -2698,7 +3200,7 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setEmergency({ active: false });
     showToast('Đã hủy báo động khẩn cấp — Mọi người đã an toàn', 'safe');
 
-    if (user) {
+    if (isRealAuthed) {
       void authedFetch('/api/emergency', {
         method: 'POST',
         body: JSON.stringify({ active: false }),
@@ -4045,6 +4547,24 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const resetDemo = () => {
+    if (isRealAuthed && userUid) {
+      try {
+        window.localStorage.removeItem(`${REAL_PREFS_PREFIX}${userUid}`);
+      } catch {
+        // ignore
+      }
+      resetStateToEmptyReal(userUid);
+      void authedFetch('/api/reset', { method: 'POST' })
+        .then((res) => (res && res.ok ? res.json() : null))
+        .then((data) => {
+          if (data) applyCloudStatePayload(data, false);
+          return refreshSafePeers();
+        })
+        .catch(() => {});
+      showToast('Đã xóa sạch dữ liệu tài khoản về trạng thái trống ban đầu', 'default');
+      return;
+    }
+
     setLocketPosts(INITIAL_LOCKET_POSTS);
     setReminders(INITIAL_REMINDERS);
     setMedicationSlots(INITIAL_MEDICATION_SLOTS);
@@ -4064,43 +4584,19 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setWeeklyCommunityHours(0);
     setChatMessages([DEFAULT_WELCOME_CHAT]);
     setUnreadBadges({ senior: 0, family: 0, volunteer: 0, admin: 0 });
-    if (!isRealAuthed) {
-      applyConnectionsOverview(INITIAL_DEMO_CONNECTIONS);
-      setPeerPrivacy(INITIAL_PEER_PRIVACY_PROFILE);
-      setPeerDirectory(VERIFIED_PEER_QR_DIRECTORY);
-      setPeerFriends(INITIAL_PEER_FRIENDS);
-      setPeerMessages(INITIAL_PEER_MESSAGES);
-      setPeerSuggestions(INITIAL_PEER_SUGGESTIONS);
-      setSafetyReports(INITIAL_SAFETY_REPORTS);
-    }
+    applyConnectionsOverview(INITIAL_DEMO_CONNECTIONS);
+    setPeerPrivacy(INITIAL_PEER_PRIVACY_PROFILE);
+    setPeerDirectory(VERIFIED_PEER_QR_DIRECTORY);
+    setPeerFriends(INITIAL_PEER_FRIENDS);
+    setPeerMessages(INITIAL_PEER_MESSAGES);
+    setPeerSuggestions(INITIAL_PEER_SUGGESTIONS);
+    setSafetyReports(INITIAL_SAFETY_REPORTS);
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {
       // ignore
     }
-    if (user) {
-      void authedFetch('/api/reset', { method: 'POST' })
-        .then((res) => (res && res.ok ? res.json() : null))
-        .then((data) => {
-          if (data?.locketPosts) setLocketPosts(data.locketPosts);
-          if (data?.reminders) setReminders(data.reminders);
-          if (data?.shifts) {
-            setShifts(data.shifts);
-            setActiveShiftId(data.shifts[0]?.id ?? INITIAL_SHIFTS[0].id);
-          }
-          if (data?.payments) setPayments(data.payments);
-          if (data?.payouts) setPayouts(data.payouts);
-          if (data?.reports) setReports(data.reports);
-          if (typeof data?.weeklyFreeHoursUsed === 'number') {
-            setWeeklyFreeHoursUsed(data.weeklyFreeHoursUsed);
-          }
-          if (typeof data?.weeklyCommunityHours === 'number') {
-            setWeeklyCommunityHours(data.weeklyCommunityHours);
-          }
-        })
-        .catch(() => {});
-    }
-    showToast('Đã khôi phục dữ liệu mẫu ban đầu', 'default');
+    showToast('Đã khôi phục dữ liệu mẫu Demo ban đầu', 'default');
   };
 
   return (
@@ -4122,6 +4618,9 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setAdminPinOpen,
         activeRole,
         setActiveRole,
+        userProfile,
+        updateUserProfile,
+        resetUserProfileToGoogle,
         locketPosts,
         reminders,
         companions: liveCompanions,

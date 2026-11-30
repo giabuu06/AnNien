@@ -11,15 +11,19 @@ import {
   ChevronUp,
   Clock,
   GraduationCap,
+  Heart,
   HeartPulse,
   Loader2,
+  MessageCircle,
   Mic,
   Phone,
   PhoneOff,
+  Pill,
   RefreshCw,
   Settings,
   ShieldCheck,
   Square,
+  Sun,
   Type,
   UserCheck,
   UserPlus,
@@ -31,7 +35,6 @@ import { ASSETS, MEDICAL_ID_ONG_BA } from '../../data/initialData';
 import { SafeImage } from '../SafeImage';
 import {
   AnimatedPageOverlay,
-  BrandLogoMark,
   EASE_SMOOTH,
   MotionWaveBars,
 } from '../shared/AnNienMotion';
@@ -40,6 +43,7 @@ import {
   SkeletonContentSwap,
 } from '../shared/AnNienSkeleton';
 import { getVoicePlaybackRate } from '../shared/PillVisual';
+import { getNameInitials } from '../shared/AvatarEditorPanel';
 import { SeniorDisplaySettingsSheet } from './SeniorDisplaySettingsSheet';
 import { SeniorPillboxCard } from './SeniorPillboxCard';
 
@@ -74,6 +78,7 @@ function blobToBase64(blob: Blob): Promise<string> {
 
 export const SeniorView: React.FC = () => {
   const {
+    appMode,
     locketPosts,
     reminders,
     medicationSlots,
@@ -90,12 +95,14 @@ export const SeniorView: React.FC = () => {
     setChatOpen,
     setAccountSheetOpen,
     setConnectionsSheetOpen,
+    friends,
     incomingRequests,
     peerSuggestions,
     isSyncingData,
     syncingScope,
     refreshAppData,
     showToast,
+    userProfile,
   } = useAnNhien();
 
   const isDashboardLoading =
@@ -114,6 +121,8 @@ export const SeniorView: React.FC = () => {
   );
 
   const [now, setNow] = useState(() => new Date());
+  const [activeSection, setActiveSection] = useState<'today' | 'pillbox' | 'family'>('today');
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [locketIndex, setLocketIndex] = useState(0);
   const [locketCollapsed, setLocketCollapsed] = useState<boolean>(() => {
     try {
@@ -468,12 +477,17 @@ export const SeniorView: React.FC = () => {
     return () => window.clearInterval(interval);
   }, [activeCall]);
 
+  const activeSeniorName =
+    userProfile.isSignedIn || userProfile.isCustomName
+      ? userProfile.displayName || 'Ông Sơn'
+      : 'Ông Sơn';
+
   const greetingText = useMemo(() => {
     const hour = now.getHours();
-    if (hour < 12) return 'Chào buổi sáng, Ông Sơn';
-    if (hour < 18) return 'Chào buổi chiều, Ông Sơn';
-    return 'Chào buổi tối, Ông Sơn';
-  }, [now]);
+    if (hour < 12) return `Chào buổi sáng, ${activeSeniorName}`;
+    if (hour < 18) return `Chào buổi chiều, ${activeSeniorName}`;
+    return `Chào buổi tối, ${activeSeniorName}`;
+  }, [now, activeSeniorName]);
 
   const formattedDate = useMemo(() => {
     const days = [
@@ -510,15 +524,18 @@ export const SeniorView: React.FC = () => {
   );
 
   const todayShift = useMemo(() => {
-    const elderShifts = shifts.filter(
-      (s) => s.elderName.includes('Mai Thái Sơn') || s.elderName.includes('Nguyễn Văn Ba')
-    );
+    const elderShifts =
+      appMode === 'demo'
+        ? shifts.filter(
+            (s) => s.elderName.includes('Mai Thái Sơn') || s.elderName.includes('Nguyễn Văn Ba')
+          )
+        : shifts;
     return (
       elderShifts.find((s) => s.status === 'checked_in') ??
       elderShifts.find((s) => s.status === 'upcoming') ??
       elderShifts[0]
     );
-  }, [shifts]);
+  }, [shifts, appMode]);
 
   const todayCompanion = useMemo(() => {
     if (!todayShift) return companions[0];
@@ -571,6 +588,31 @@ export const SeniorView: React.FC = () => {
     return `${mm}:${ss}`;
   };
 
+  const pendingPillSlotsCount = useMemo(
+    () => medicationSlots.filter((slot) => !slot.taken && slot.pills.length > 0).length,
+    [medicationSlots]
+  );
+
+  const nextPendingPillSlot = useMemo(
+    () => medicationSlots.find((slot) => !slot.taken && slot.pills.length > 0) ?? null,
+    [medicationSlots]
+  );
+
+  const takenPillSlotsCount = useMemo(
+    () => medicationSlots.filter((slot) => slot.taken).length,
+    [medicationSlots]
+  );
+
+  const totalPillsCount = useMemo(
+    () => medicationSlots.reduce((sum, slot) => sum + slot.pills.length, 0),
+    [medicationSlots]
+  );
+
+  const switchSection = (section: 'today' | 'pillbox' | 'family') => {
+    setActiveSection(section);
+    scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const isNightTheme = seniorSettings.themeMode === 'night';
   const hasCustomDisplay =
     seniorSettings.fontScale !== 'normal' ||
@@ -583,35 +625,38 @@ export const SeniorView: React.FC = () => {
       data-senior-theme={seniorSettings.themeMode}
       className="senior-root flex flex-col h-full bg-[#FAF9F6] text-[#231F1C] relative overflow-hidden transition-colors duration-200"
     >
-      {/* Scrollable Main Content */}
-      <div className="flex-1 overflow-y-auto no-scrollbar px-4 pt-4 pb-28 space-y-5">
-        {/* 1. Greeting & Large Date/Clock + Dedicated Display Settings Button */}
+      {/* Scrollable Main Content — Generous Margins & Calm Breathing Room */}
+      <div
+        ref={scrollContainerRef}
+        className="flex-1 overflow-y-auto no-scrollbar px-5 pt-5 pb-32 space-y-6"
+      >
+        {/* 1. Calm Editorial Greeting Header + Simplified Controls */}
         <header
-          className={`space-y-2.5 pt-1 pb-3 border-b ${
+          className={`space-y-4 pb-5 border-b ${
             isNightTheme ? 'border-[#3B332C]' : 'border-[#ECE4D8]'
           }`}
         >
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-[#8A7152] senior-muted-text truncate">
-                {formattedDate} · {MEDICAL_ID_ONG_BA.fullName}
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <p className="text-sm font-semibold text-[#8A7152] senior-muted-text">
+                {formattedDate}
               </p>
-              <h1 className="text-[22px] font-extrabold leading-tight text-[#231F1C] senior-ink mt-0.5">
+              <h1 className="text-[24px] font-extrabold leading-tight text-[#231F1C] senior-ink">
                 {greetingText}
               </h1>
             </div>
-            <span className="text-[22px] font-extrabold tracking-tight text-[#E26B3B] tabular-nums leading-none pt-1 shrink-0">
+            <span className="text-[24px] font-extrabold tracking-tight text-[#E26B3B] tabular-nums leading-none pt-1 shrink-0">
               {formattedClock}
             </span>
           </div>
 
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => setDisplaySettingsOpen(true)}
               aria-label="Mở cài đặt cỡ chữ, độ tương phản và giọng đọc"
               title="Cài đặt cỡ chữ & hiển thị"
-              className={`min-h-[44px] px-3 rounded-2xl border text-xs font-extrabold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
+              className={`min-h-[48px] px-4 rounded-2xl border text-sm font-extrabold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 ${
                 hasCustomDisplay
                   ? 'bg-[#231F1C] text-[#FAF9F6] border-[#231F1C]'
                   : isNightTheme
@@ -619,128 +664,572 @@ export const SeniorView: React.FC = () => {
                     : 'bg-white hover:bg-[#FAF7F2] border-[#DDD4C7] text-[#231F1C]'
               }`}
             >
-              <Type className="w-4 h-4 text-[#E26B3B] shrink-0" />
+              <Type className="w-5 h-5 text-[#E26B3B] shrink-0" />
               <span>Cỡ chữ & Hiển thị</span>
             </button>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-2.5 shrink-0">
               <button
                 type="button"
-                onClick={() => setConnectionsSheetOpen(true)}
-                aria-label="Mở Bạn đồng niên an toàn và kết nối gia đình"
-                title="Bạn đồng niên & Kết nối gia đình"
-                className="relative min-h-[44px] px-2.5 rounded-2xl bg-[#FFF3EB] hover:bg-[#FFE6D6] border border-[#F3C8AE] text-[#C84B1B] text-xs font-extrabold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                onClick={() => void refreshAppData('dashboard')}
+                disabled={isDashboardLoading}
+                aria-label="Làm mới thông tin hôm nay"
+                title="Làm mới"
+                className={`min-w-[48px] min-h-[48px] rounded-2xl border flex items-center justify-center disabled:opacity-60 transition-colors shrink-0 ${
+                  isNightTheme
+                    ? 'bg-[#2E2823] hover:bg-[#3A322B] border-[#453C34] text-[#DED4C8]'
+                    : 'bg-white hover:bg-[#FAF7F2] border-[#DDD4C7] text-[#5A5248]'
+                }`}
               >
-                <UserPlus className="w-4 h-4 shrink-0" />
-                <span>Kết nối</span>
-                {connectBadgeCount > 0 && (
-                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#D32F2F] text-white text-[10px] font-extrabold flex items-center justify-center leading-none tabular-nums">
-                    {connectBadgeCount}
-                  </span>
-                )}
+                <RefreshCw
+                  className={`w-5 h-5 text-[#E26B3B] ${
+                    isDashboardLoading ? 'animate-spin' : ''
+                  }`}
+                />
               </button>
+
               <button
                 type="button"
                 onClick={() => setAccountSheetOpen(true)}
-                aria-label="Mở Tài khoản và Cài đặt"
-                title="Tài khoản & Cài đặt"
-                className={`min-w-[44px] min-h-[44px] rounded-2xl border flex items-center justify-center transition-colors shrink-0 ${
+                aria-label="Mở Tài khoản, Ảnh đại diện và Cài đặt"
+                title="Tài khoản & Ảnh đại diện"
+                className={`min-h-[48px] pl-1.5 pr-3 rounded-2xl border flex items-center gap-2 transition-colors shrink-0 ${
                   isNightTheme
                     ? 'bg-[#2E2823] hover:bg-[#3A322B] border-[#453C34] text-[#DED4C8]'
                     : 'bg-[#F3EFE8] hover:bg-[#EAE3D7] border-[#E6DDD0] text-[#5A5248]'
                 }`}
               >
-                <Settings className="w-5 h-5" />
+                <div className="w-8 h-8 rounded-full overflow-hidden border border-[#DDD4C7] bg-[#F5EAE0] flex items-center justify-center shrink-0">
+                  {userProfile.photoUrl ? (
+                    <SafeImage
+                      src={userProfile.photoUrl}
+                      alt={activeSeniorName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-xs font-extrabold text-[#B85A32]">
+                      {getNameInitials(activeSeniorName)}
+                    </span>
+                  )}
+                </div>
+                <Settings className="w-4 h-4 shrink-0" />
               </button>
             </div>
           </div>
-        </header>
 
-        {/* Manual Refresh Bar for Senior Daily Dashboard */}
-        <div className="flex items-center justify-between gap-2 px-0.5">
-          <span className="text-sm font-bold text-[#615A52] senior-muted-text">
-            Bảng chăm sóc & lịch hôm nay
-          </span>
-          <button
-            type="button"
-            onClick={() => void refreshAppData('dashboard')}
-            disabled={isDashboardLoading}
-            aria-label="Làm mới bảng chăm sóc hôm nay"
-            className="min-h-[44px] px-3.5 rounded-2xl bg-white hover:bg-[#FAF7F2] border border-[#E6DDD0] text-sm font-extrabold text-[#231F1C] flex items-center gap-2 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+          {/* 3 Large, Easy-to-Tap Section Tabs — Splits Dense Wall Into 3 Calm Screens */}
+          <nav
+            role="tablist"
+            aria-label="Chọn mục chính của Ông/Bà"
+            className="grid grid-cols-3 gap-3 pt-1"
           >
-            <RefreshCw
-              className={`w-4 h-4 text-[#E26B3B] shrink-0 ${
-                isDashboardLoading ? 'animate-spin' : ''
-              }`}
-            />
-            <span>{isDashboardLoading ? 'Đang tải...' : 'Làm mới'}</span>
-          </button>
-        </div>
+            {(
+              [
+                {
+                  id: 'today' as const,
+                  label: 'Hôm nay',
+                  icon: Sun,
+                  badge: nextReminder ? 1 : 0,
+                },
+                {
+                  id: 'pillbox' as const,
+                  label: 'Hộp thuốc',
+                  icon: Pill,
+                  badge: pendingPillSlotsCount,
+                },
+                {
+                  id: 'family' as const,
+                  label: 'Gia đình',
+                  icon: Heart,
+                  badge: connectBadgeCount,
+                },
+              ]
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const isSelected = activeSection === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => switchSection(tab.id)}
+                  className={`relative min-h-[72px] rounded-[22px] px-2 py-3 border-2 flex flex-col items-center justify-center gap-1.5 transition-all ${
+                    isSelected
+                      ? isNightTheme
+                        ? 'bg-[#3D3026] border-[#FF8A5B] text-white shadow-sm'
+                        : 'bg-[#231F1C] border-[#231F1C] text-[#FAF9F6] shadow-sm'
+                      : isNightTheme
+                        ? 'bg-[#26211D] border-[#3F3730] text-[#DED4C8] hover:bg-[#302923]'
+                        : 'bg-white border-[#E5DDD0] text-[#4A433D] hover:bg-[#FAF6EF]'
+                  }`}
+                >
+                  <Icon
+                    className={`w-6 h-6 shrink-0 ${
+                      isSelected ? 'text-[#FF9E75]' : 'text-[#E26B3B]'
+                    }`}
+                  />
+                  <span className="text-sm font-extrabold leading-none whitespace-nowrap">
+                    {tab.label}
+                  </span>
+
+                  {tab.badge > 0 && !isSelected && (
+                    <span className="absolute top-2 right-2 min-w-[20px] h-[20px] px-1 rounded-full bg-[#E26B3B] text-white text-[11px] font-extrabold flex items-center justify-center leading-none tabular-nums">
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </header>
 
         <SkeletonContentSwap
           isLoading={isDashboardLoading}
           skeleton={<SeniorDashboardSkeleton />}
-          contentKey="senior-dashboard"
-          className="space-y-5"
+          contentKey={`senior-dashboard-${activeSection}`}
+          className="space-y-6"
         >
-        {/* 1.5. Warm Contextual Live Strip (only shown when a CTV is live on-shift or new invites arrive) */}
-        {liveCheckedInShift ? (
-          <section className="rounded-[24px] bg-[#F4FAF4] border border-[#CBE4CD] p-4 flex items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-11 h-11 rounded-2xl bg-[#2E7D32] text-white flex items-center justify-center shrink-0">
-                <UserCheck className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#2E7D32]">
-                  Đang đồng hành trực tiếp
-                </p>
-                <p className="text-base font-extrabold text-[#231F1C] leading-snug truncate">
-                  {companions.find((c) => c.id === liveCheckedInShift.companionId)?.name ??
-                    'Cộng tác viên An Niên'}
-                </p>
-                <p className="text-sm text-[#4F5D51] tabular-nums">
-                  {liveCheckedInShift.checkedInAt
-                    ? `Đã đến lúc ${liveCheckedInShift.checkedInAt}`
-                    : liveCheckedInShift.timeRange}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowCompanionDetail(true)}
-              className="min-h-[48px] px-3.5 rounded-2xl bg-[#2E7D32] hover:bg-[#256628] text-white text-sm font-extrabold whitespace-nowrap shrink-0 transition-colors"
+        {/* ============================================================
+            TAB 1: HÔM NAY (Tập trung nhẹ nhàng: Thuốc · Nhắc việc · Bạn đồng hành)
+            ============================================================ */}
+        {activeSection === 'today' && (
+          <>
+            {/* Authentic Morning Editorial Photo — Warm Human Everyday Atmosphere */}
+            <figure
+              className={`relative aspect-[16/9] w-full rounded-[28px] overflow-hidden border ${
+                isNightTheme ? 'border-[#3B332C]' : 'border-[#E7DFD3]'
+              }`}
             >
-              Xem ca
-            </button>
-          </section>
-        ) : connectBadgeCount > 0 ? (
-          <section className="rounded-[24px] bg-[#FFF6EC] border border-[#F0CFAF] p-4 flex items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-11 h-11 rounded-2xl bg-[#FF8A5B] text-white flex items-center justify-center shrink-0">
-                <UserPlus className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#C84B1B]">
-                  Kết nối an toàn mới
+              <SafeImage
+                src={ASSETS.morningTea}
+                alt="Buổi sáng bình yên bên ấm trà nóng ngoài hiên nhà"
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#1A1512]/80 via-[#1A1512]/25 to-transparent" />
+              <figcaption className="absolute inset-x-0 bottom-0 p-4.5 text-[#FAF6EE]">
+                <p className="font-serif-editorial text-xl font-bold leading-snug">
+                  Sáng an yên bên hiên nhà
                 </p>
-                <p className="text-base font-extrabold text-[#231F1C] leading-snug tabular-nums">
-                  Có {connectBadgeCount} lời mời & gợi ý bạn mới
+                <p className="text-sm text-[#EDE5D9] mt-0.5 leading-snug">
+                  {formattedDate} · Chúc Ông ngày mới nhẹ nhàng, khỏe mạnh
                 </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setConnectionsSheetOpen(true)}
-              className="min-h-[48px] px-3.5 rounded-2xl bg-[#C84B1B] hover:bg-[#A83B12] text-white text-sm font-extrabold whitespace-nowrap shrink-0 transition-colors"
-            >
-              Mở kết nối
-            </button>
-          </section>
-        ) : null}
+              </figcaption>
+            </figure>
 
-        {/* 2. Locket Family Frame (Collapsible: Full Card or Compact Bar) + Real Voice + Two-Way Voice Reply */}
-        {currentPost && (
-          <section className="card-elevated rounded-[28px] overflow-hidden">
+            {/* Live On-Shift Companion Notice */}
+            {liveCheckedInShift && (
+              <section className="rounded-[26px] bg-[#F4FAF4] border-2 border-[#CBE4CD] p-5 space-y-4">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-12 h-12 rounded-2xl bg-[#2E7D32] text-white flex items-center justify-center shrink-0">
+                    <UserCheck className="w-6 h-6" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold text-[#2E7D32]">
+                      Đang đồng hành trực tiếp
+                    </p>
+                    <p className="text-lg font-extrabold text-[#231F1C] leading-snug truncate">
+                      {companions.find((c) => c.id === liveCheckedInShift.companionId)?.name ??
+                        'Cộng tác viên An Niên'}
+                    </p>
+                    <p className="text-sm text-[#4F5D51] tabular-nums mt-0.5">
+                      {liveCheckedInShift.checkedInAt
+                        ? `Đã đến lúc ${liveCheckedInShift.checkedInAt}`
+                        : liveCheckedInShift.timeRange}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCompanionDetail(true)}
+                  className="w-full min-h-[54px] px-4 rounded-2xl bg-[#2E7D32] hover:bg-[#256628] text-white text-base font-extrabold transition-colors"
+                >
+                  Xem thông tin buổi đồng hành
+                </button>
+              </section>
+            )}
+
+            {/* Quick Calm Pillbox Summary Card -> 1 Tap to Full Pillbox Tab */}
+            <section className="card-elevated rounded-[30px] p-6 space-y-5">
+              <div className="space-y-1.5">
+                <p className="text-sm font-bold text-[#615A52] senior-muted-text tabular-nums">
+                  {totalPillsCount > 0 ? (
+                    <>
+                      Hộp thuốc hôm nay · Đã uống{' '}
+                      <span className="text-[#2E7D32] font-extrabold">
+                        {takenPillSlotsCount}/{medicationSlots.length} buổi
+                      </span>
+                    </>
+                  ) : (
+                    'Hộp thuốc 4 buổi hôm nay'
+                  )}
+                </p>
+                <h2 className="text-[22px] font-extrabold senior-ink leading-snug">
+                  {totalPillsCount === 0
+                    ? 'Chưa có đơn thuốc trong hộp thuốc'
+                    : nextPendingPillSlot
+                      ? `Sắp uống: ${nextPendingPillSlot.label} (${nextPendingPillSlot.time})`
+                      : 'Đã uống đủ thuốc hôm nay!'}
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => switchSection('pillbox')}
+                className="w-full min-h-[60px] rounded-[20px] bg-[#2E7D32] hover:bg-[#256628] active:scale-[0.98] transition-all text-white text-lg font-extrabold flex items-center justify-center gap-2.5 px-5 shadow-sm"
+              >
+                <Pill className="w-5 h-5 shrink-0" />
+                <span>
+                  {totalPillsCount === 0
+                    ? 'Mở hộp thuốc 4 buổi'
+                    : nextPendingPillSlot
+                      ? `Mở khay thuốc ${nextPendingPillSlot.label}`
+                      : 'Xem lại hộp thuốc 4 buổi'}
+                </span>
+                <ChevronRight className="w-5 h-5 shrink-0" />
+              </button>
+            </section>
+
+            {/* Nearest Reminder Card — Spacious Padding */}
+            <section className="card-elevated rounded-[30px] p-6 space-y-5">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-base font-bold text-[#615A52] senior-muted-text">
+                    Nhắc việc gần nhất
+                  </span>
+                  {completedReminders.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowCompletedList((v) => !v)}
+                      className="min-h-[40px] px-2 text-base font-bold text-[#2E7D32] underline underline-offset-4 tabular-nums"
+                    >
+                      Đã xong {completedReminders.length}/{reminders.length}
+                    </button>
+                  )}
+                </div>
+                {reminders.length > 0 && (
+                  <div className="h-2.5 w-full rounded-full bg-[#EFEAE2] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#2E7D32] transition-all duration-300"
+                      style={{
+                        width: `${Math.round((completedReminders.length / reminders.length) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {nextReminder ? (
+                <>
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2.5 text-[#E26B3B] font-extrabold text-xl tabular-nums">
+                      <Clock className="w-6 h-6 shrink-0" />
+                      <span>{nextReminder.time}</span>
+                    </div>
+                    <h2 className="text-[23px] font-extrabold text-[#231F1C] senior-ink leading-snug">
+                      {nextReminder.title}
+                    </h2>
+                    {nextReminder.note && (
+                      <p className="text-lg text-[#615A52] senior-muted-text leading-relaxed">
+                        {nextReminder.note}
+                      </p>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => completeReminder(nextReminder.id)}
+                    className="w-full min-h-[64px] rounded-[20px] bg-[#2E7D32] hover:bg-[#256628] active:scale-[0.98] transition-transform text-white text-xl font-extrabold flex items-center justify-center gap-2.5 shadow-sm"
+                  >
+                    <Check className="w-7 h-7 stroke-[3]" />
+                    <span>
+                      {nextReminder.category === 'medicine'
+                        ? 'ĐÃ UỐNG XONG'
+                        : 'ĐÃ LÀM XONG'}
+                    </span>
+                  </button>
+                </>
+              ) : reminders.length === 0 ? (
+                <div className="py-4 text-center space-y-2">
+                  <Clock className="w-11 h-11 text-[#9A8B7A] mx-auto" />
+                  <p className="text-xl font-extrabold text-[#231F1C] senior-ink">
+                    Chưa có lịch nhắc nào hôm nay
+                  </p>
+                  <p className="text-base text-[#615A52] senior-muted-text leading-relaxed">
+                    Khi người thân kết nối và gửi lịch nhắc mới, lịch sẽ hiển thị ngay tại đây.
+                  </p>
+                </div>
+              ) : (
+                <div className="py-4 text-center space-y-2.5">
+                  <CheckCircle2 className="w-12 h-12 text-[#2E7D32] mx-auto" />
+                  <p className="text-xl font-extrabold text-[#2E7D32]">
+                    Đã hoàn thành đủ lịch hôm nay!
+                  </p>
+                  <p className="text-base text-[#615A52] senior-muted-text">
+                    {appMode === 'demo'
+                      ? 'Anh Bửu đã nhận được thông báo yên tâm.'
+                      : 'Gia đình đã nhận được thông báo yên tâm.'}
+                  </p>
+                </div>
+              )}
+
+              {showCompletedList && completedReminders.length > 0 && (
+                <div className="border-t border-[#EFEAE2] pt-4 space-y-3">
+                  {completedReminders.map((rem) => (
+                    <div
+                      key={rem.id}
+                      className="flex items-center justify-between text-base text-[#615A52] senior-muted-text"
+                    >
+                      <span className="truncate pr-3">
+                        {rem.time} · {rem.title}
+                      </span>
+                      <span className="text-[#2E7D32] font-bold shrink-0 tabular-nums">
+                        Xong {rem.completedAt}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Today's Companion Card — Warm Real Portrait & Human Copy */}
+            {todayCompanion && todayShift && (
+              <section className="card-elevated rounded-[30px] p-6 space-y-5">
+                <div className="space-y-1">
+                  <h2 className="text-lg font-extrabold text-[#231F1C] senior-ink">
+                    Cháu ghé thăm Ông hôm nay
+                  </h2>
+                  <p className="text-sm font-semibold text-[#2E7D32]">
+                    Gia đình đã lo chi phí · Ông không cần trả tiền mặt
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-4">
+                  <div className="w-[82px] h-[82px] rounded-[22px] overflow-hidden border border-[#E6DDD0] shrink-0">
+                    <SafeImage
+                      src={todayCompanion.avatar}
+                      alt={todayCompanion.name}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <p className="text-xl font-extrabold text-[#231F1C] senior-ink leading-snug">
+                      {todayCompanion.name}
+                    </p>
+                    <p className="text-base text-[#615A52] senior-muted-text leading-snug">
+                      {todayCompanion.university}
+                    </p>
+                  </div>
+                </div>
+
+                <div
+                  className={`rounded-2xl px-4 py-3.5 flex items-center gap-3 font-extrabold text-base tabular-nums senior-surface-soft ${
+                    todayShift.status === 'checked_in'
+                      ? 'bg-[#EEF8EF] text-[#2E7D32]'
+                      : 'bg-[#FFF5EC] text-[#C84B1B]'
+                  }`}
+                >
+                  {todayShift.status === 'checked_in' ? (
+                    <>
+                      <UserCheck className="w-5 h-5 shrink-0" />
+                      <span>Đang ở cùng Ông</span>
+                    </>
+                  ) : (
+                    <>
+                      <Calendar className="w-5 h-5 shrink-0" />
+                      <span>
+                        {todayShift.dateLabel} · {todayShift.timeRange}
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowCompanionDetail(true)}
+                  className={`w-full min-h-[56px] rounded-[20px] border text-base font-extrabold flex items-center justify-center gap-2 transition-colors ${
+                    isNightTheme
+                      ? 'bg-[#2E2823] hover:bg-[#3A322B] border-[#453C34] text-[#F6F0E6]'
+                      : 'bg-[#F7F3EC] hover:bg-[#EFE8DD] border-[#E4DBCE] text-[#231F1C]'
+                  }`}
+                >
+                  <span>Xem chi tiết lịch hẹn &amp; Gọi cháu</span>
+                  <ChevronRight className="w-5 h-5 shrink-0" />
+                </button>
+              </section>
+            )}
+
+            {/* Warm Linen Conversation Entry (No Stark Dark AI Slab) */}
+            <section>
+              <button
+                type="button"
+                onClick={() => setChatOpen(true)}
+                className="card-elevated w-full min-h-[78px] rounded-[28px] px-6 py-5 flex items-center justify-between gap-4 text-left hover:border-[#D9C7B0] active:scale-[0.99] transition-all"
+              >
+                <div className="flex items-center gap-4 min-w-0">
+                  <MessageCircle className="w-7 h-7 text-[#C84B1B] shrink-0" />
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="text-lg font-extrabold senior-ink leading-snug">
+                      Trò chuyện cùng An Niên
+                    </p>
+                    <p className="text-sm text-[#615A52] senior-muted-text leading-snug">
+                      Hỏi chuyện ăn uống, tập thở hay nghe kể chuyện vui
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="w-6 h-6 text-[#8A7152] shrink-0" />
+              </button>
+            </section>
+          </>
+        )}
+
+        {/* ============================================================
+            TAB 2: HỘP THUỐC (100% không gian thoáng cho Hộp thuốc 4 buổi)
+            ============================================================ */}
+        {activeSection === 'pillbox' && (
+          <SeniorPillboxCard
+            slots={medicationSlots}
+            seniorSettings={seniorSettings}
+            onToggleSlotTaken={toggleMedicationSlotTaken}
+          />
+        )}
+
+        {/* ============================================================
+            TAB 3: GIA ĐÌNH (Gọi nhanh · Ảnh & Voice Locket · Bạn đồng niên)
+            ============================================================ */}
+        {activeSection === 'family' && (
+          <>
+            {/* Quick Call Family Row — Real Connected Contacts vs Demo Sample */}
+            <section className="space-y-4">
+              <h2 className="text-xl font-extrabold text-[#231F1C] senior-ink px-1">
+                Gọi nhanh người thân
+              </h2>
+              {appMode === 'demo' ? (
+                <div className="grid grid-cols-2 gap-4">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveCall({
+                        name: 'Anh Bửu',
+                        relation: 'Con trai',
+                        phone: MEDICAL_ID_ONG_BA.emergencyContactPhone,
+                        avatar: ASSETS.avatarBuu,
+                      })
+                    }
+                    className="card-elevated rounded-[28px] p-5 flex flex-col items-center gap-3.5 hover:border-[#FF8A5B] active:scale-[0.98] transition-all"
+                  >
+                    <div className="w-20 h-20 rounded-full overflow-hidden border-3 border-[#FF8A5B]/35">
+                      <SafeImage
+                        src={ASSETS.avatarBuu}
+                        alt="Anh Bửu"
+                        className="w-full h-full object-cover text-2xl"
+                      />
+                    </div>
+                    <div className="text-center space-y-0.5">
+                      <p className="text-xl font-extrabold text-[#231F1C] senior-ink">
+                        Anh Bửu
+                      </p>
+                      <p className="text-base text-[#615A52] senior-muted-text">
+                        Con trai
+                      </p>
+                    </div>
+                    <span className="w-full min-h-[48px] py-2.5 rounded-2xl bg-[#EBF5EC] text-[#2E7D32] font-extrabold text-base flex items-center justify-center gap-2">
+                      <Phone className="w-5 h-5" />
+                      Gọi ngay
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setActiveCall({
+                        name: 'Cháu Ân',
+                        relation: 'Cháu nội',
+                        phone: 'Máy bảng của Ân',
+                        avatar: ASSETS.avatarAn,
+                      })
+                    }
+                    className="card-elevated rounded-[28px] p-5 flex flex-col items-center gap-3.5 hover:border-[#FF8A5B] active:scale-[0.98] transition-all"
+                  >
+                    <div className="w-20 h-20 rounded-full overflow-hidden border-3 border-[#FF8A5B]/35">
+                      <SafeImage
+                        src={ASSETS.avatarAn}
+                        alt="Cháu Ân"
+                        className="w-full h-full object-cover text-2xl"
+                      />
+                    </div>
+                    <div className="text-center space-y-0.5">
+                      <p className="text-xl font-extrabold text-[#231F1C] senior-ink">
+                        Cháu Ân
+                      </p>
+                      <p className="text-base text-[#615A52] senior-muted-text">
+                        Cháu nội
+                      </p>
+                    </div>
+                    <span className="w-full min-h-[48px] py-2.5 rounded-2xl bg-[#EBF5EC] text-[#2E7D32] font-extrabold text-base flex items-center justify-center gap-2">
+                      <Phone className="w-5 h-5" />
+                      Gọi ngay
+                    </span>
+                  </button>
+                </div>
+              ) : friends.length > 0 ? (
+                <div className="grid grid-cols-2 gap-4">
+                  {friends.slice(0, 4).map((friend) => (
+                    <button
+                      key={friend.id}
+                      type="button"
+                      onClick={() =>
+                        setActiveCall({
+                          name: friend.displayName,
+                          relation: friend.relationLabel || 'Người thân',
+                          phone: friend.phoneNumber || friend.maskedPhone || 'Kết nối An Niên',
+                        })
+                      }
+                      className="card-elevated rounded-[28px] p-5 flex flex-col items-center gap-3.5 hover:border-[#FF8A5B] active:scale-[0.98] transition-all"
+                    >
+                      <div className="w-20 h-20 rounded-full overflow-hidden border-3 border-[#FF8A5B]/35 bg-[#F5EAE0] flex items-center justify-center">
+                        <span className="text-2xl font-extrabold text-[#B85A32]">
+                          {getNameInitials(friend.displayName)}
+                        </span>
+                      </div>
+                      <div className="text-center space-y-0.5 min-w-0 w-full">
+                        <p className="text-lg font-extrabold text-[#231F1C] senior-ink truncate">
+                          {friend.displayName}
+                        </p>
+                        <p className="text-sm text-[#615A52] senior-muted-text truncate">
+                          {friend.relationLabel || 'Người thân'}
+                        </p>
+                      </div>
+                      <span className="w-full min-h-[48px] py-2.5 rounded-2xl bg-[#EBF5EC] text-[#2E7D32] font-extrabold text-base flex items-center justify-center gap-2">
+                        <Phone className="w-5 h-5" />
+                        Gọi ngay
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="card-elevated rounded-[28px] p-6 text-center space-y-3.5">
+                  <p className="text-lg font-extrabold senior-ink">
+                    Chưa có người thân nào được kết nối
+                  </p>
+                  <p className="text-base text-[#615A52] senior-muted-text leading-relaxed">
+                    Kết bạn bằng số điện thoại hoặc mã mời để gọi nhanh cho con cháu chỉ với 1 chạm.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setConnectionsSheetOpen(true)}
+                    className="w-full min-h-[54px] rounded-[20px] bg-[#2E7D32] hover:bg-[#256628] text-white text-base font-extrabold flex items-center justify-center gap-2"
+                  >
+                    <UserPlus className="w-5 h-5" />
+                    <span>Kết nối người thân ngay</span>
+                  </button>
+                </div>
+              )}
+            </section>
+
+            {/* Locket Family Frame (Collapsible or Full) */}
+            {currentPost && (
+              <section className="card-elevated rounded-[30px] overflow-hidden">
             <AnimatePresence mode="wait" initial={false}>
             {locketCollapsed ? (
               <motion.div
@@ -975,9 +1464,9 @@ export const SeniorView: React.FC = () => {
                   </div>
                 )}
 
-            <div className="p-4 space-y-3.5">
+            <div className="p-5 space-y-5">
               {/* Highlighted reading text */}
-              <p className="text-[19px] leading-relaxed font-medium text-[#231F1C]">
+              <p className="text-[19px] leading-relaxed font-medium text-[#231F1C] senior-ink">
                 {captionWords.map((word, idx) => {
                   const isActive = isReading && idx === highlightedWordIdx;
                   const isPast = isReading && idx < highlightedWordIdx;
@@ -988,10 +1477,10 @@ export const SeniorView: React.FC = () => {
                         isActive
                           ? 'bg-[#FF8A5B] text-white font-bold'
                           : isPast
-                            ? 'text-[#231F1C]'
+                            ? 'text-[#231F1C] senior-ink'
                             : isReading
                               ? 'text-[#7D756B]'
-                              : 'text-[#231F1C]'
+                              : 'text-[#231F1C] senior-ink'
                       }`}
                     >
                       {word}
@@ -1004,7 +1493,7 @@ export const SeniorView: React.FC = () => {
               <button
                 type="button"
                 onClick={handleToggleReadLocket}
-                className={`w-full min-h-[56px] rounded-2xl px-4 py-3 text-lg font-bold flex items-center justify-center gap-3 transition-colors active:scale-[0.99] ${
+                className={`w-full min-h-[62px] rounded-[20px] px-4 py-3.5 text-lg font-extrabold flex items-center justify-center gap-3 transition-colors active:scale-[0.99] ${
                   isReading
                     ? 'bg-[#231F1C] text-white'
                     : currentPost.voiceAudioUrl
@@ -1044,7 +1533,7 @@ export const SeniorView: React.FC = () => {
               </button>
 
               {/* Action 2: Hold-to-Reply Voice Message (Two-Way Connection) */}
-              <div className="space-y-2">
+              <div className="space-y-3.5">
                 <button
                   type="button"
                   onPointerDown={startVoiceRecording}
@@ -1053,7 +1542,7 @@ export const SeniorView: React.FC = () => {
                   onPointerCancel={stopVoiceRecording}
                   onContextMenu={(e) => e.preventDefault()}
                   disabled={transcribing}
-                  className={`w-full min-h-[56px] rounded-2xl px-4 py-3 text-lg font-extrabold flex items-center justify-center gap-2.5 select-none touch-none transition-all ${
+                  className={`w-full min-h-[62px] rounded-[20px] px-4 py-3.5 text-lg font-extrabold flex items-center justify-center gap-2.5 select-none touch-none transition-all ${
                     isRecording
                       ? 'bg-[#D32F2F] text-white scale-[0.99] shadow-md'
                       : transcribing
@@ -1158,255 +1647,55 @@ export const SeniorView: React.FC = () => {
           </section>
         )}
 
-        {/* 2.5. Visual 4-Session Medication Pillbox (Sáng · Trưa · Chiều · Tối) */}
-        <SeniorPillboxCard
-          slots={medicationSlots}
-          seniorSettings={seniorSettings}
-          onToggleSlotTaken={toggleMedicationSlotTaken}
-        />
-
-        {/* 3. Nearest Reminder Card */}
-        <section className="card-elevated rounded-[28px] p-5 space-y-4">
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-base font-bold text-[#615A52]">
-                Nhắc việc gần nhất
-              </span>
-              {completedReminders.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setShowCompletedList((v) => !v)}
-                  className="text-base font-semibold text-[#2E7D32] underline underline-offset-4 tabular-nums"
-                >
-                  Đã xong {completedReminders.length}/{reminders.length}
-                </button>
-              )}
-            </div>
-            {reminders.length > 0 && (
-              <div className="h-2 w-full rounded-full bg-[#EFEAE2] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[#2E7D32] transition-all duration-300"
-                  style={{
-                    width: `${Math.round((completedReminders.length / reminders.length) * 100)}%`,
-                  }}
-                />
-              </div>
+            {!currentPost && (
+              <section className="card-elevated rounded-[30px] p-6 text-center space-y-3">
+                <p className="text-lg font-extrabold senior-ink">
+                  Khung ảnh Locket gia đình đang trống
+                </p>
+                <p className="text-base text-[#615A52] senior-muted-text leading-relaxed">
+                  Khi con cháu gửi ảnh hoặc lời nhắn thoại, khoảnh khắc gia đình sẽ tự động hiện lên tại đây.
+                </p>
+              </section>
             )}
-          </div>
 
-          {nextReminder ? (
-            <>
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2 text-[#E26B3B] font-extrabold text-xl tabular-nums">
-                  <Clock className="w-6 h-6 shrink-0" />
-                  <span>{nextReminder.time}</span>
-                </div>
-                <h2 className="text-[23px] font-extrabold text-[#231F1C] leading-snug">
-                  {nextReminder.title}
-                </h2>
-                {nextReminder.note && (
-                  <p className="text-lg text-[#615A52] leading-snug">
-                    {nextReminder.note}
+            {/* Safe Peer & Family Connections Dedicated Card */}
+            <section className="card-elevated rounded-[30px] p-6 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 space-y-1">
+                  <h2 className="text-xl font-extrabold senior-ink leading-snug">
+                    Bạn đồng niên &amp; Kết nối
+                  </h2>
+                  <p className="text-base font-medium text-[#615A52] senior-muted-text leading-snug">
+                    {connectBadgeCount > 0
+                      ? `Có ${connectBadgeCount} lời mời và gợi ý kết nối mới từ người thân`
+                      : 'Kết nối an toàn đã được gia đình xác minh'}
                   </p>
+                </div>
+                {connectBadgeCount > 0 && (
+                  <span className="min-w-[26px] h-[26px] px-2 rounded-full bg-[#D32F2F] text-white text-xs font-extrabold flex items-center justify-center tabular-nums shrink-0 mt-0.5">
+                    {connectBadgeCount}
+                  </span>
                 )}
               </div>
 
               <button
                 type="button"
-                onClick={() => completeReminder(nextReminder.id)}
-                className="w-full min-h-[60px] rounded-2xl bg-[#2E7D32] hover:bg-[#256628] active:scale-[0.98] transition-transform text-white text-xl font-extrabold flex items-center justify-center gap-2.5 shadow-sm"
+                onClick={() => setConnectionsSheetOpen(true)}
+                className="w-full min-h-[56px] rounded-[20px] bg-[#FFF3EB] hover:bg-[#FFE6D6] border border-[#F3C8AE] text-[#C84B1B] text-base font-extrabold flex items-center justify-center gap-2 transition-colors"
               >
-                <Check className="w-7 h-7 stroke-[3]" />
-                <span>
-                  {nextReminder.category === 'medicine'
-                    ? 'ĐÃ UỐNG XONG'
-                    : 'ĐÃ LÀM XONG'}
-                </span>
+                <UserPlus className="w-5 h-5 shrink-0" />
+                <span>Mở danh sách kết nối an toàn</span>
               </button>
-            </>
-          ) : (
-            <div className="py-3 text-center space-y-2">
-              <CheckCircle2 className="w-12 h-12 text-[#2E7D32] mx-auto" />
-              <p className="text-xl font-extrabold text-[#2E7D32]">
-                Ông đã hoàn thành đủ lịch hôm nay!
-              </p>
-              <p className="text-lg text-[#615A52]">
-                Anh Bửu đã nhận được thông báo yên tâm.
-              </p>
-            </div>
-          )}
-
-          {showCompletedList && completedReminders.length > 0 && (
-            <div className="border-t border-[#EFEAE2] pt-3 space-y-2">
-              {completedReminders.map((rem) => (
-                <div
-                  key={rem.id}
-                  className="flex items-center justify-between text-base text-[#615A52]"
-                >
-                  <span className="truncate pr-2">
-                    {rem.time} · {rem.title}
-                  </span>
-                  <span className="text-[#2E7D32] font-bold shrink-0 tabular-nums">
-                    Xong {rem.completedAt}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* 4. Quick Call Family Row */}
-        <section className="space-y-3">
-          <h2 className="text-lg font-bold text-[#615A52] px-1">Gọi nhanh người thân</h2>
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() =>
-                setActiveCall({
-                  name: 'Anh Bửu',
-                  relation: 'Con trai',
-                  phone: MEDICAL_ID_ONG_BA.emergencyContactPhone,
-                  avatar: ASSETS.avatarBuu,
-                })
-              }
-              className="card-elevated rounded-3xl p-4 flex flex-col items-center gap-2.5 hover:border-[#FF8A5B] active:scale-[0.98] transition-all"
-            >
-              <div className="w-20 h-20 rounded-full overflow-hidden border-3 border-[#FF8A5B]/35">
-                <SafeImage
-                  src={ASSETS.avatarBuu}
-                  alt="Anh Bửu"
-                  className="w-full h-full object-cover text-2xl"
-                />
-              </div>
-              <div className="text-center">
-                <p className="text-xl font-extrabold text-[#231F1C]">Anh Bửu</p>
-                <p className="text-base text-[#615A52]">Con trai</p>
-              </div>
-              <span className="w-full py-2 rounded-xl bg-[#EBF5EC] text-[#2E7D32] font-bold text-base flex items-center justify-center gap-1.5">
-                <Phone className="w-4 h-4" />
-                Gọi ngay
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                setActiveCall({
-                  name: 'Cháu Ân',
-                  relation: 'Cháu nội',
-                  phone: 'Máy bảng của Ân',
-                  avatar: ASSETS.avatarAn,
-                })
-              }
-              className="card-elevated rounded-3xl p-4 flex flex-col items-center gap-2.5 hover:border-[#FF8A5B] active:scale-[0.98] transition-all"
-            >
-              <div className="w-20 h-20 rounded-full overflow-hidden border-3 border-[#FF8A5B]/35">
-                <SafeImage
-                  src={ASSETS.avatarAn}
-                  alt="Cháu Ân"
-                  className="w-full h-full object-cover text-2xl"
-                />
-              </div>
-              <div className="text-center">
-                <p className="text-xl font-extrabold text-[#231F1C]">Cháu Ân</p>
-                <p className="text-base text-[#615A52]">Cháu nội</p>
-              </div>
-              <span className="w-full py-2 rounded-xl bg-[#EBF5EC] text-[#2E7D32] font-bold text-base flex items-center justify-center gap-1.5">
-                <Phone className="w-4 h-4" />
-                Gọi ngay
-              </span>
-            </button>
-          </div>
-        </section>
-
-        {/* 5. Today's Companion Card */}
-        {todayCompanion && todayShift && (
-          <section className="space-y-3">
-            <h2 className="text-lg font-bold text-[#615A52] px-1">
-              Bạn đồng hành hôm nay
-            </h2>
-            <button
-              type="button"
-              onClick={() => setShowCompanionDetail(true)}
-              className="w-full text-left card-elevated rounded-3xl p-4 flex items-center gap-4 hover:border-[#FF8A5B] active:scale-[0.99] transition-all"
-            >
-              <div className="w-[72px] h-[72px] rounded-full overflow-hidden border-2 border-[#2E7D32]/30 shrink-0">
-                <SafeImage
-                  src={todayCompanion.avatar}
-                  alt={todayCompanion.name}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xl font-extrabold text-[#231F1C] truncate">
-                  {todayCompanion.name}
-                </p>
-                <p className="text-base text-[#615A52] truncate mt-0.5">
-                  {todayCompanion.university}
-                </p>
-                <div className="flex items-center gap-2 mt-1.5 text-base font-bold text-[#2E7D32] tabular-nums">
-                  {todayShift.status === 'checked_in' ? (
-                    <>
-                      <UserCheck className="w-5 h-5 shrink-0" />
-                      <span>Đang ở cùng Ông</span>
-                    </>
-                  ) : (
-                    <>
-                      <Calendar className="w-5 h-5 shrink-0 text-[#E26B3B]" />
-                      <span className="text-[#E26B3B]">
-                        {todayShift.dateLabel} · {todayShift.timeRange}
-                      </span>
-                    </>
-                  )}
-                </div>
-                <p className="text-sm font-bold text-[#2E7D32] flex items-start gap-1.5 mt-1.5 leading-snug">
-                  <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>
-                    {todayShift.isFreeWeeklyQuota
-                      ? 'Suất ưu đãi 2 giờ miễn phí tuần này · An Niên tài trợ bảo hiểm · Ông không cần trả tiền'
-                      : todayShift.paymentStatus === 'pending_verification'
-                        ? 'Anh Bửu đã chuyển khoản QR · Ông không cần trả tiền mặt'
-                        : 'Anh Bửu đã thanh toán & bảo hiểm · Không cần trả tiền mặt'}
-                  </span>
-                </p>
-              </div>
-              <ChevronRight className="w-7 h-7 text-[#9C9489] shrink-0" />
-            </button>
-          </section>
+            </section>
+          </>
         )}
-
-        {/* 6. Senior-Friendly AI Care Assistant Entry */}
-        <section>
-          <button
-            type="button"
-            onClick={() => setChatOpen(true)}
-            className="w-full min-h-[62px] rounded-[26px] bg-[#231F1C] hover:bg-[#352F2B] active:scale-[0.99] transition-all text-[#FAF9F6] px-5 py-4 flex items-center justify-between gap-3 shadow-[0_12px_26px_-12px_rgba(35,31,28,0.4)]"
-          >
-            <div className="flex items-center gap-3 text-left">
-              <BrandLogoMark
-                size="md"
-                surface="dark"
-                alt="Logo An Niên"
-                interactive={false}
-                className="w-11 h-11 p-1.5 rounded-2xl"
-              />
-              <div>
-                <p className="text-lg font-extrabold leading-tight">Hỏi Trợ lý An Niên</p>
-                <p className="text-sm text-[#D8CEC0] mt-0.5">
-                  Tư vấn sức khỏe · Gợi ý món ăn & tập thở
-                </p>
-              </div>
-            </div>
-            <ChevronRight className="w-6 h-6 text-[#D8CEC0] shrink-0" />
-          </button>
-        </section>
         </SkeletonContentSwap>
       </div>
 
       {/* 7. Fixed Bottom Red SOS Button (Hold 3 seconds) */}
-      <div className="senior-bottom-fade absolute inset-x-0 bottom-0 p-3.5 bg-gradient-to-t from-[#FAF9F6] via-[#FAF9F6] to-transparent pt-5">
+      <div className="senior-bottom-fade absolute inset-x-0 bottom-0 px-5 pb-4 pt-7 bg-gradient-to-t from-[#FAF9F6] via-[#FAF9F6] to-transparent">
         {sosHint && (
-          <p className="text-center text-sm font-bold text-[#D32F2F] mb-2 bg-[#FDECEC] py-1.5 px-3 rounded-xl">
+          <p className="text-center text-sm font-bold text-[#D32F2F] mb-2.5 bg-[#FDECEC] py-2 px-4 rounded-2xl">
             {sosHint}
           </p>
         )}
@@ -1428,7 +1717,7 @@ export const SeniorView: React.FC = () => {
               cancelHoldSOS();
             }
           }}
-          className="relative w-full min-h-[62px] rounded-2xl bg-[#D32F2F] text-white font-extrabold text-lg overflow-hidden select-none touch-none shadow-md active:scale-[0.99] transition-transform"
+          className="relative w-full min-h-[64px] rounded-[22px] bg-[#D32F2F] text-white font-extrabold text-lg overflow-hidden select-none touch-none shadow-md active:scale-[0.99] transition-transform"
         >
           <div
             className="absolute inset-y-0 left-0 bg-[#9A1B1B] transition-none"

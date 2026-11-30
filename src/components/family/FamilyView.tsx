@@ -25,7 +25,6 @@ import {
   Settings,
   ShieldCheck,
   Smile,
-  Sparkles,
   Square,
   Star,
   Trash2,
@@ -53,6 +52,7 @@ import {
   ReminderCategory,
   SessionDurationHours,
 } from '../../types/annhien';
+import { resolveLocketPostPhoto } from '../../assets/realPhotos';
 import { SafeImage } from '../SafeImage';
 import {
   AnimatedTabPanel,
@@ -60,7 +60,6 @@ import {
   SPRING_SNAPPY,
 } from '../shared/AnNienMotion';
 import {
-  DarkSummaryCardSkeleton,
   DashboardSkeleton,
   ScheduleSkeleton,
   SkeletonContentSwap,
@@ -109,6 +108,7 @@ function formatSecClock(sec: number): string {
 
 export const FamilyView: React.FC = () => {
   const {
+    appMode,
     locketPosts,
     reminders,
     medicationSlots,
@@ -143,7 +143,14 @@ export const FamilyView: React.FC = () => {
     syncingScope,
     refreshAppData,
     showToast,
+    userProfile,
   } = useAnNhien();
+
+  const activeFamilyName =
+    (userProfile.isSignedIn || userProfile.isCustomName) && userProfile.displayName
+      ? userProfile.displayName
+      : 'Anh Bửu';
+  const activeFamilyAvatar = userProfile.photoUrl || ASSETS.avatarBuu;
 
   const isDashboardLoading =
     isSyncingData && (syncingScope === 'all' || syncingScope === 'dashboard');
@@ -382,7 +389,7 @@ export const FamilyView: React.FC = () => {
 
   const adherencePct = useMemo(
     () =>
-      reminders.length > 0 ? Math.round((completedCount / reminders.length) * 100) : 100,
+      reminders.length > 0 ? Math.round((completedCount / reminders.length) * 100) : 0,
     [completedCount, reminders.length]
   );
 
@@ -408,28 +415,28 @@ export const FamilyView: React.FC = () => {
 
   const activeHouseholdShiftsCount = useMemo(
     () =>
-      shifts.filter(
-        (s) =>
-          (s.elderName.includes('Mai Thái Sơn') || s.elderName.includes('Nguyễn Văn Ba')) &&
-          s.status !== 'completed'
-      ).length,
-    [shifts]
+      shifts.filter((s) => {
+        const matchesHousehold =
+          appMode === 'demo'
+            ? s.elderName.includes('Mai Thái Sơn') || s.elderName.includes('Nguyễn Văn Ba')
+            : true;
+        return matchesHousehold && s.status !== 'completed';
+      }).length,
+    [shifts, appMode]
   );
 
-  const activeOngBaShift = useMemo(
-    () =>
-      shifts.find(
-        (s) =>
-          (s.elderName.includes('Mai Thái Sơn') || s.elderName.includes('Nguyễn Văn Ba')) &&
-          s.status === 'checked_in'
-      ) ??
-      shifts.find(
-        (s) =>
-          (s.elderName.includes('Mai Thái Sơn') || s.elderName.includes('Nguyễn Văn Ba')) &&
-          s.status === 'upcoming'
-      ),
-    [shifts]
-  );
+  const activeOngBaShift = useMemo(() => {
+    const householdShifts =
+      appMode === 'demo'
+        ? shifts.filter(
+            (s) => s.elderName.includes('Mai Thái Sơn') || s.elderName.includes('Nguyễn Văn Ba')
+          )
+        : shifts;
+    return (
+      householdShifts.find((s) => s.status === 'checked_in') ??
+      householdShifts.find((s) => s.status === 'upcoming')
+    );
+  }, [shifts, appMode]);
 
   const activeCompanion = useMemo(() => {
     if (!activeOngBaShift) return null;
@@ -650,7 +657,7 @@ export const FamilyView: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           text: targetText,
-          senderName: senderChoice === 'buu' ? 'Anh Bửu' : 'Cháu Ân',
+          senderName: senderChoice === 'buu' ? activeFamilyName : 'Cháu Ân',
         }),
       });
       const data = await res.json();
@@ -703,9 +710,9 @@ export const FamilyView: React.FC = () => {
     addLocketPost(
       selectedPhotoUrl,
       caption,
-      senderChoice === 'buu' ? 'Anh Bửu' : 'Cháu Ân',
-      senderChoice === 'buu' ? 'Con trai' : 'Cháu nội',
-      senderChoice === 'buu' ? ASSETS.avatarBuu : ASSETS.avatarAn,
+      senderChoice === 'buu' ? activeFamilyName : 'Cháu Ân',
+      senderChoice === 'buu' ? (userProfile.isSignedIn ? 'Gia đình' : 'Con trai') : 'Cháu nội',
+      senderChoice === 'buu' ? activeFamilyAvatar : ASSETS.avatarAn,
       recordedVoice ?? undefined
     );
     setCaption('');
@@ -845,14 +852,14 @@ export const FamilyView: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#FAF9F6] text-[#231F1C] relative">
-      {/* Top App Bar */}
-      <header className="px-4 py-3.5 bg-white/95 backdrop-blur-sm border-b border-[#E7DFD3] flex items-center justify-between gap-2.5 shrink-0">
+    <div className="flex flex-col h-full bg-[#F6F2EA] text-[#1F1C19] relative">
+      {/* Baoyu Editorial Top App Bar */}
+      <header className="px-4 py-3.5 bg-[#FFFDFA]/95 backdrop-blur-sm border-b border-[#E5DDD0] flex items-center justify-between gap-2.5 shrink-0">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold text-[#8A7152] truncate">
-            Giám sát gia đình · Anh Bửu
+          <p className="text-[10.5px] font-bold uppercase tracking-[0.07em] text-[#8B7355] truncate">
+            Giám sát gia đình · {activeFamilyName}
           </p>
-          <h1 className="text-[16px] font-extrabold text-[#231F1C] leading-tight mt-0.5 truncate">
+          <h1 className="font-serif-editorial text-[18px] font-bold text-[#1F1C19] leading-tight mt-0.5 truncate">
             Ông Mai Thái Sơn (74 tuổi)
           </h1>
         </div>
@@ -862,12 +869,12 @@ export const FamilyView: React.FC = () => {
             onClick={() => setConnectionsSheetOpen(true)}
             aria-label="Kết bạn qua số điện thoại và danh bạ"
             title="Kết nối gia đình & bạn bè"
-            className="relative min-h-[44px] px-2.5 rounded-full bg-[#FFF3EB] hover:bg-[#FFE6D6] border border-[#F3C8AE] text-[#C84B1B] text-xs font-extrabold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+            className="relative min-h-[44px] px-2.5 rounded-xl bg-[#FFFDFA] hover:bg-[#F8ECE5] border border-[#DDD4C6] text-[#1F1C19] text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
           >
-            <UserPlus className="w-4 h-4 shrink-0" />
+            <UserPlus className="w-4 h-4 text-[#B85A32] stroke-[1.8] shrink-0" />
             <span>Kết nối</span>
             {incomingRequests.length > 0 && (
-              <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#D32F2F] text-white text-[10px] font-extrabold flex items-center justify-center leading-none tabular-nums">
+              <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#B92B27] text-white text-[10px] font-bold flex items-center justify-center leading-none tabular-nums">
                 {incomingRequests.length}
               </span>
             )}
@@ -875,29 +882,29 @@ export const FamilyView: React.FC = () => {
           <button
             type="button"
             onClick={() => setAccountSheetOpen(true)}
-            aria-label="Mở Tài khoản và Cài đặt"
-            title="Tài khoản & Cài đặt"
-            className="min-h-[44px] pl-1 pr-2.5 rounded-full bg-[#F7F3EC] hover:bg-[#EFE8DC] border border-[#E6DDD0] flex items-center gap-1.5 transition-colors shrink-0"
+            aria-label="Mở Tài khoản, Ảnh đại diện và Cài đặt"
+            title="Tài khoản & Ảnh đại diện"
+            className="min-h-[44px] pl-1 pr-2.5 rounded-xl bg-[#F8F5EE] hover:bg-[#EFE9DF] border border-[#E5DDD0] flex items-center gap-1.5 transition-colors shrink-0"
           >
-            <div className="w-8 h-8 rounded-full overflow-hidden border border-[#E6DDD0] shadow-2xs shrink-0">
+            <div className="w-8 h-8 rounded-full overflow-hidden border border-[#DDD4C6] shrink-0">
               <SafeImage
-                src={ASSETS.avatarBuu}
-                alt="Anh Bửu"
+                src={activeFamilyAvatar}
+                alt={activeFamilyName}
                 className="w-full h-full object-cover"
               />
             </div>
-            <Settings className="w-4 h-4 text-[#615A52] shrink-0" />
+            <Settings className="w-4 h-4 text-[#5A534B] stroke-[1.8] shrink-0" />
           </button>
         </div>
       </header>
 
       {/* Live SOS Alert Banner synced from Role 1 */}
       {emergency.active && (
-        <div className="bg-[#D32F2F] text-white px-4 py-3 flex items-center justify-between gap-3 shrink-0">
+        <div className="bg-[#B92B27] text-white px-4 py-3 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-start gap-2.5 min-w-0">
             <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
             <div className="min-w-0">
-              <p className="text-sm font-extrabold">
+              <p className="text-sm font-bold">
                 {emergency.triggeredBy === 'senior'
                   ? `Ông Sơn đã bấm SOS lúc ${emergency.triggeredAt}!`
                   : `Cảnh báo an toàn từ CTV lúc ${emergency.triggeredAt}`}
@@ -910,7 +917,7 @@ export const FamilyView: React.FC = () => {
           <button
             type="button"
             onClick={cancelSOS}
-            className="px-3 py-1.5 rounded-lg bg-white text-[#D32F2F] text-xs font-bold whitespace-nowrap shrink-0"
+            className="px-3 py-1.5 rounded-lg bg-white text-[#B92B27] text-xs font-bold whitespace-nowrap shrink-0"
           >
             Đã liên hệ
           </button>
@@ -924,14 +931,14 @@ export const FamilyView: React.FC = () => {
       >
         {/* Contextual 1-Tap Priority Action Strip (hidden when all clear) */}
         {pendingRecheckCount > 0 ? (
-          <section className="rounded-2xl bg-[#FFFBF2] border border-[#E7C896] p-3 flex items-center justify-between gap-2.5">
+          <section className="rounded-2xl bg-[#F7F1E5] border border-[#E2CFA8] p-3 flex items-center justify-between gap-2.5">
             <div className="flex items-start gap-2 min-w-0">
-              <Scale className="w-4 h-4 text-[#B06C16] shrink-0 mt-0.5" />
+              <Scale className="w-4 h-4 text-[#8C6830] stroke-[1.8] shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#9A580D]">
+                <p className="text-xs font-bold text-[#6E5020]">
                   Admin mời gia đình xác minh lại đánh giá CTV
                 </p>
-                <p className="text-[11px] text-[#6B5A47] leading-snug mt-0.5 tabular-nums">
+                <p className="text-[11px] text-[#5A534B] leading-snug mt-0.5 tabular-nums">
                   {pendingRecheckCount} hồ sơ đang chờ gia đình xác nhận 2 chiều.
                 </p>
               </div>
@@ -939,20 +946,20 @@ export const FamilyView: React.FC = () => {
             <button
               type="button"
               onClick={jumpToReportsSection}
-              className="min-h-[38px] px-3 rounded-xl bg-[#B06C16] hover:bg-[#93580E] text-white text-[11px] font-extrabold whitespace-nowrap shrink-0 transition-colors"
+              className="min-h-[38px] px-3 rounded-xl bg-[#A6834B] hover:bg-[#8C6830] text-white text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors"
             >
               Xem ngay
             </button>
           </section>
         ) : unreviewedReportsCount > 0 ? (
-          <section className="rounded-2xl bg-[#FFF6EC] border border-[#F0CFAF] p-3 flex items-center justify-between gap-2.5">
+          <section className="rounded-2xl bg-[#FFFDFA] border border-[#E5DDD0] p-3 flex items-center justify-between gap-2.5">
             <div className="flex items-start gap-2 min-w-0">
-              <Star className="w-4 h-4 text-[#C84B1B] shrink-0 mt-0.5" />
+              <Star className="w-4 h-4 text-[#B85A32] stroke-[1.8] shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#9A3412] tabular-nums">
+                <p className="text-xs font-bold text-[#1F1C19] tabular-nums">
                   {unreviewedReportsCount} báo cáo ca mới chờ đánh giá
                 </p>
-                <p className="text-[11px] text-[#6B5A47] leading-snug mt-0.5">
+                <p className="text-[11px] text-[#5A534B] leading-snug mt-0.5">
                   Đánh giá & gửi lời cảm ơn để khích lệ CTV đồng hành.
                 </p>
               </div>
@@ -960,22 +967,22 @@ export const FamilyView: React.FC = () => {
             <button
               type="button"
               onClick={jumpToReportsSection}
-              className="min-h-[38px] px-3 rounded-xl bg-[#C84B1B] hover:bg-[#A83B12] text-white text-[11px] font-extrabold whitespace-nowrap shrink-0 transition-colors"
+              className="min-h-[38px] px-3 rounded-xl bg-[#B85A32] hover:bg-[#9D4925] text-white text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors"
             >
               Đánh giá
             </button>
           </section>
         ) : activeLiveShift && !(tab === 'booking' && bookingSubTab === 'track') ? (
-          <section className="rounded-2xl bg-[#F4FAF4] border border-[#CBE4CD] p-3 flex items-center justify-between gap-2.5">
+          <section className="rounded-2xl bg-[#EEF4F1] border border-[#C9DDD3] p-3 flex items-center justify-between gap-2.5">
             <div className="flex items-start gap-2 min-w-0">
-              <UserCheck className="w-4 h-4 text-[#2E7D32] shrink-0 mt-0.5" />
+              <UserCheck className="w-4 h-4 text-[#3D6B59] stroke-[1.8] shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#1F4E23] truncate">
+                <p className="text-xs font-bold text-[#284E3F] truncate">
                   {companions.find((c) => c.id === activeLiveShift.companionId)?.name ??
                     'Cộng tác viên An Niên'}{' '}
                   đang trong ca cùng Ông Sơn
                 </p>
-                <p className="text-[11px] text-[#3F5F42] tabular-nums mt-0.5">
+                <p className="text-[11px] text-[#495C53] tabular-nums mt-0.5">
                   {activeLiveShift.checkedInAt
                     ? `Check-in lúc ${activeLiveShift.checkedInAt}`
                     : activeLiveShift.timeRange}
@@ -988,20 +995,20 @@ export const FamilyView: React.FC = () => {
                 setTab('booking');
                 setBookingSubTab('track');
               }}
-              className="min-h-[38px] px-3 rounded-xl bg-[#2E7D32] hover:bg-[#256628] text-white text-[11px] font-extrabold whitespace-nowrap shrink-0 transition-colors"
+              className="min-h-[38px] px-3 rounded-xl bg-[#3D6B59] hover:bg-[#2F5747] text-white text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors"
             >
               Theo dõi
             </button>
           </section>
         ) : pendingPaymentCount > 0 && !(tab === 'booking' && bookingSubTab === 'track') ? (
-          <section className="rounded-2xl bg-[#FAF7F2] border border-[#E5DAC9] p-3 flex items-center justify-between gap-2.5">
+          <section className="rounded-2xl bg-[#FFFDFA] border border-[#E5DDD0] p-3 flex items-center justify-between gap-2.5">
             <div className="flex items-start gap-2 min-w-0">
-              <Clock className="w-4 h-4 text-[#8A7152] shrink-0 mt-0.5" />
+              <Clock className="w-4 h-4 text-[#8B7355] stroke-[1.8] shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#231F1C] tabular-nums">
+                <p className="text-xs font-bold text-[#1F1C19] tabular-nums">
                   {pendingPaymentCount} giao dịch VietQR chờ đối soát
                 </p>
-                <p className="text-[11px] text-[#615A52] leading-snug mt-0.5">
+                <p className="text-[11px] text-[#5A534B] leading-snug mt-0.5">
                   Theo dõi trạng thái xác nhận & biên lai điện tử.
                 </p>
               </div>
@@ -1012,7 +1019,7 @@ export const FamilyView: React.FC = () => {
                 setTab('booking');
                 setBookingSubTab('track');
               }}
-              className="min-h-[38px] px-3 rounded-xl bg-[#231F1C] hover:bg-[#3A332E] text-white text-[11px] font-extrabold whitespace-nowrap shrink-0 transition-colors"
+              className="min-h-[38px] px-3 rounded-xl bg-[#1F1C19] hover:bg-[#322D28] text-white text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors"
             >
               Xem lịch
             </button>
@@ -1027,13 +1034,31 @@ export const FamilyView: React.FC = () => {
         {/* TAB 1: DASHBOARD */}
         {tab === 'dashboard' && (
           <>
+            {/* Authentic Vietnamese Morning Photograph */}
+            <figure className="relative aspect-[16/9] w-full rounded-[22px] overflow-hidden border border-[#E5DDD0]">
+              <SafeImage
+                src={ASSETS.morningTea}
+                alt="Buổi sáng yên bình bên hiên nhà Ông Sơn"
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#1A1512]/72 via-[#1A1512]/20 to-transparent" />
+              <figcaption className="absolute inset-x-0 bottom-0 px-4 py-3 text-[#FAF6EE]">
+                <p className="font-serif-editorial text-[16px] font-bold leading-snug">
+                  Bình an mỗi ngày cùng Ông Sơn
+                </p>
+                <p className="text-[11.5px] text-[#EAE2D6] mt-0.5">
+                  Gia đình kết nối · Đồng hành nhẹ nhàng mỗi tuần
+                </p>
+              </figcaption>
+            </figure>
+
             <div className="flex items-center justify-between gap-2 px-0.5">
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#231F1C] truncate">
-                  Tổng quan chăm sóc hôm nay
+                <p className="text-[11px] font-bold uppercase tracking-[0.07em] text-[#8B7355] truncate">
+                  Nhật ký hôm nay
                 </p>
-                <p className="text-[11px] text-[#615A52] truncate">
-                  Sức khỏe, giấc ngủ & nhật ký đồng hành
+                <p className="font-serif-editorial text-[17px] font-bold text-[#1F1C19] truncate leading-snug">
+                  Tổng quan chăm sóc Ông Sơn
                 </p>
               </div>
               <button
@@ -1042,10 +1067,10 @@ export const FamilyView: React.FC = () => {
                 disabled={isDashboardLoading}
                 aria-label="Làm mới dữ liệu tổng quan"
                 title="Làm mới dữ liệu tổng quan"
-                className="min-h-[44px] px-3 rounded-xl bg-white hover:bg-[#FAF7F2] border border-[#E6DDD0] text-xs font-bold text-[#231F1C] flex items-center gap-1.5 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[42px] px-3 rounded-xl bg-[#FFFDFA] hover:bg-[#EFE9DF] border border-[#E5DDD0] text-xs font-bold text-[#1F1C19] flex items-center gap-1.5 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
               >
                 <RefreshCw
-                  className={`w-3.5 h-3.5 text-[#E26B3B] shrink-0 ${
+                  className={`w-3.5 h-3.5 text-[#B85A32] stroke-[1.8] shrink-0 ${
                     isDashboardLoading ? 'animate-spin' : ''
                   }`}
                 />
@@ -1059,77 +1084,76 @@ export const FamilyView: React.FC = () => {
               contentKey="family-dashboard"
               className="space-y-4"
             >
-            {/* NEW FEATURE 1: AI WEEKLY SMART SUMMARY CARD */}
-            <section className="rounded-[24px] bg-gradient-to-br from-[#26211E] via-[#2F2823] to-[#3B3028] text-[#FAF9F6] p-4 space-y-3 shadow-[0_14px_30px_-14px_rgba(35,31,28,0.45)] border border-[#B08347]/35">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-[#B08347]/25 text-[#F5C689] flex items-center justify-center shrink-0">
-                    <Sparkles className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-bold text-[#E6C798]">
-                      Tóm tắt tuần thông minh AI
-                    </p>
-                    <p className="text-[11px] text-[#C8BEB2]">
-                      {weeklySummaryLoading
-                        ? 'Đang phân tích dữ liệu sức khỏe & Locket...'
-                        : weeklySummary
-                          ? weeklySummary.generatedAt
-                          : 'Tổng hợp từ dữ liệu thuốc, tâm trạng & Locket'}
-                    </p>
-                  </div>
+            {/* Warm Printed-Paper Weekly Family Journal */}
+            <section className="rounded-[22px] bg-[#FFFDF9] text-[#1F1C19] p-4 space-y-3 border border-[#E4DACB] shadow-[0_6px_18px_-14px_rgba(31,28,25,0.22)]">
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#8B7355]">
+                    Nhật ký tuần của Ông
+                  </p>
+                  <p className="text-[11.5px] text-[#6B6257] mt-0.5">
+                    {weeklySummaryLoading
+                      ? 'Đang tổng hợp ghi chép thuốc & sinh hoạt...'
+                      : weeklySummary
+                        ? weeklySummary.generatedAt
+                        : 'Ghi nhận từ lịch thuốc, tâm trạng & ảnh gia đình'}
+                  </p>
                 </div>
 
                 <button
                   type="button"
                   onClick={generateWeeklySummary}
                   disabled={weeklySummaryLoading}
-                  className="min-h-[34px] px-3 rounded-xl bg-[#FF8A5B] hover:bg-[#E26B3B] disabled:opacity-60 text-white text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                  className="min-h-[36px] px-3 rounded-xl bg-[#B85A32] hover:bg-[#9D4925] disabled:opacity-60 text-white text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
                 >
                   {weeklySummaryLoading ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang tổng hợp</span>
+                      <span>Đang ghi...</span>
                     </>
                   ) : (
                     <>
-                      <RefreshCw className="w-3.5 h-3.5" />
-                      <span>{weeklySummary ? 'Cập nhật' : 'Tạo tóm tắt'}</span>
+                      <RefreshCw className="w-3.5 h-3.5 stroke-[1.8]" />
+                      <span>{weeklySummary ? 'Cập nhật' : 'Xem tóm tắt'}</span>
                     </>
                   )}
                 </button>
               </div>
 
               {weeklySummaryError && (
-                <p className="text-xs text-[#FFB8B8] bg-white/10 rounded-xl px-3 py-2">
+                <p className="text-xs text-[#B91C1C] bg-[#FDF2F2] border border-[#F5C6C6] rounded-xl px-3 py-2">
                   {weeklySummaryError}
                 </p>
               )}
 
               {weeklySummaryLoading ? (
-                <DarkSummaryCardSkeleton />
+                <div className="space-y-2.5 pt-2.5 border-t border-[#EFE8DC] animate-pulse">
+                  <div className="h-4 w-3/4 rounded-md bg-[#EFE8DC]" />
+                  <div className="h-3 w-full rounded-md bg-[#F4EFE6]" />
+                  <div className="h-3 w-5/6 rounded-md bg-[#F4EFE6]" />
+                </div>
               ) : weeklySummary ? (
-                <div className="space-y-2.5 pt-1 border-t border-white/10">
-                  <h2 className="font-editorial text-base font-bold text-[#FFF6EA] leading-snug">
+                <div className="space-y-3 pt-2.5 border-t border-[#EFE8DC]">
+                  <h2 className="font-serif-editorial text-[17px] font-bold text-[#1F1C19] leading-snug">
                     {weeklySummary.headline}
                   </h2>
 
-                  <div className="grid grid-cols-1 gap-2 text-xs">
-                    <div className="bg-white/8 rounded-xl px-3 py-2">
-                      <span className="font-bold text-[#F5C689]">Uống thuốc & nề nếp: </span>
-                      <span className="text-[#F1EAE0]">{weeklySummary.adherenceSummary}</span>
+                  <div className="divide-y divide-[#EFE8DC] text-xs">
+                    <div className="pb-2.5 leading-relaxed">
+                      <span className="font-bold text-[#9A522D]">Uống thuốc &amp; nề nếp: </span>
+                      <span className="text-[#453F39]">{weeklySummary.adherenceSummary}</span>
                     </div>
-                    <div className="bg-white/8 rounded-xl px-3 py-2">
-                      <span className="font-bold text-[#A5E0AA]">Tinh thần cùng CTV: </span>
-                      <span className="text-[#F1EAE0]">{weeklySummary.moodHighlight}</span>
+                    <div className="pt-2.5 leading-relaxed">
+                      <span className="font-bold text-[#2F6B4F]">Tinh thần cùng cháu: </span>
+                      <span className="text-[#453F39]">{weeklySummary.moodHighlight}</span>
                     </div>
                   </div>
 
-                  <div className="space-y-1 pt-0.5">
-                    <p className="text-[11px] font-bold text-[#E6C798]">
-                      Gợi ý lịch sinh hoạt tuần tới:
+                  <div className="space-y-1.5 pt-2 border-t border-[#EFE8DC]">
+                    <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#8B7355]">
+                      Gợi ý sinh hoạt tuần tới
                     </p>
-                    <ul className="space-y-1 text-xs text-[#EFE7DC] pl-4 list-disc">
+                    <ul className="space-y-1 text-xs text-[#453F39] pl-4 list-disc">
                       {weeklySummary.nextWeekTips.map((tip, i) => (
                         <li key={i} className="leading-snug">
                           {tip}
@@ -1139,17 +1163,17 @@ export const FamilyView: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <div className="space-y-2 pt-1 border-t border-white/10">
-                  <div className="flex items-center justify-between text-xs text-[#E7DED2]">
-                    <span>Tuân thủ uống thuốc hiện tại</span>
-                    <span className="font-extrabold text-[#A5E0AA] tabular-nums">
+                <div className="space-y-2 pt-2.5 border-t border-[#EFE8DC]">
+                  <div className="flex items-center justify-between text-xs text-[#5A534B]">
+                    <span>Nề nếp uống thuốc hôm nay</span>
+                    <span className="font-bold text-[#2E7D32] tabular-nums">
                       {completedCount}/{reminders.length} ({adherencePct}%)
                     </span>
                   </div>
-                  <p className="text-xs text-[#D8CEC0] leading-relaxed">
-                    Bấm <strong className="text-white">“Tạo tóm tắt”</strong> để Gemini phân tích
-                    tỷ lệ uống thuốc, nhật ký tâm trạng từ bạn Minh Anh và đề xuất lịch sinh hoạt
-                    tuần tới cho Ông Sơn.
+                  <p className="text-xs text-[#6B6257] leading-relaxed">
+                    Bấm <strong className="text-[#1F1C19]">“Xem tóm tắt”</strong> để xem lại
+                    tỷ lệ uống thuốc, ghi chép tinh thần của Ông từ bạn Minh Anh và vài gợi ý
+                    nhỏ cho tuần tới.
                   </p>
                 </div>
               )}
@@ -1161,29 +1185,29 @@ export const FamilyView: React.FC = () => {
             {/* Quick status row: Battery + Reminders progress */}
             <div className="grid grid-cols-2 gap-3">
               <div className="card-elevated rounded-2xl p-3.5">
-                <div className="flex items-center justify-between text-xs font-semibold text-[#615A52]">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#5A534B]">
                   <span>Pin máy Ông Sơn</span>
-                  <BatteryCharging className="w-4 h-4 text-[#2E7D32]" />
+                  <BatteryCharging className="w-4 h-4 text-[#3D6B59] stroke-[1.8]" />
                 </div>
-                <p className="text-2xl font-extrabold text-[#231F1C] mt-1 tabular-nums">
+                <p className="text-2xl font-bold text-[#1F1C19] mt-1 tabular-nums">
                   {elderBattery}%
                 </p>
-                <p className="text-xs text-[#2E7D32] font-medium mt-0.5">
+                <p className="text-xs text-[#3D6B59] font-medium mt-0.5">
                   Kết nối ổn định · Wi-Fi nhà
                 </p>
               </div>
 
               <div className="card-elevated rounded-2xl p-3.5">
-                <div className="flex items-center justify-between text-xs font-semibold text-[#615A52]">
+                <div className="flex items-center justify-between text-xs font-semibold text-[#5A534B]">
                   <span>Lịch uống thuốc</span>
-                  <Pill className="w-4 h-4 text-[#FF8A5B]" />
+                  <Pill className="w-4 h-4 text-[#B85A32] stroke-[1.8]" />
                 </div>
                 <div className="flex items-center justify-between mt-1.5">
                   <div>
-                    <p className="text-2xl font-extrabold text-[#231F1C] tabular-nums leading-none">
+                    <p className="text-2xl font-bold text-[#1F1C19] tabular-nums leading-none">
                       {completedCount}/{reminders.length}
                     </p>
-                    <p className="text-[11px] text-[#615A52] mt-1">
+                    <p className="text-[11px] text-[#5A534B] mt-1">
                       {completedCount === reminders.length
                         ? 'Hoàn thành đủ'
                         : 'Đồng bộ trực tiếp'}
@@ -1199,16 +1223,16 @@ export const FamilyView: React.FC = () => {
                       cy="18"
                       r="14"
                       fill="none"
-                      stroke="#EFEAE2"
-                      strokeWidth="4"
+                      stroke="#EFE9DF"
+                      strokeWidth="3.5"
                     />
                     <circle
                       cx="18"
                       cy="18"
                       r="14"
                       fill="none"
-                      stroke="#2E7D32"
-                      strokeWidth="4"
+                      stroke="#3D6B59"
+                      strokeWidth="3.5"
                       strokeLinecap="round"
                       strokeDasharray={87.96}
                       strokeDashoffset={87.96 * (1 - adherencePct / 100)}
@@ -1384,49 +1408,60 @@ export const FamilyView: React.FC = () => {
                 </button>
               </div>
 
-              <div className="divide-y divide-[#F2EFE9]">
-                {reminders.map((rem) => (
-                  <div
-                    key={rem.id}
-                    className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <span
-                        className={`mt-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
-                          rem.completed
-                            ? 'bg-[#2E7D32] text-white'
-                            : 'border-2 border-[#D2CAC0] text-transparent'
-                        }`}
-                      >
-                        <Check className="w-3.5 h-3.5 stroke-[3]" />
-                      </span>
-                      <div className="min-w-0">
-                        <p
-                          className={`text-sm font-semibold truncate ${
-                            rem.completed ? 'text-[#615A52]' : 'text-[#231F1C]'
+              {reminders.length === 0 ? (
+                <div className="rounded-xl bg-[#FAF8F4] border border-dashed border-[#DFD5C7] px-3.5 py-4 text-center space-y-1">
+                  <p className="text-xs font-bold text-[#231F1C]">
+                    Chưa có lịch nhắc uống thuốc hay sinh hoạt nào
+                  </p>
+                  <p className="text-[11px] text-[#615A52]">
+                    Bấm “+ Thêm lịch” để tạo lịch nhắc mới cho người thân.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-[#F2EFE9]">
+                  {reminders.map((rem) => (
+                    <div
+                      key={rem.id}
+                      className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <span
+                          className={`mt-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                            rem.completed
+                              ? 'bg-[#2E7D32] text-white'
+                              : 'border-2 border-[#D2CAC0] text-transparent'
                           }`}
                         >
-                          <span className="tabular-nums font-bold mr-1.5">{rem.time}</span>
-                          {rem.title}
-                        </p>
-                        <p className="text-xs text-[#615A52]">
-                          {rem.completed
-                            ? `Ông đã xác nhận lúc ${rem.completedAt}`
-                            : 'Đang chờ Ông bấm xác nhận'}
-                        </p>
+                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        </span>
+                        <div className="min-w-0">
+                          <p
+                            className={`text-sm font-semibold truncate ${
+                              rem.completed ? 'text-[#615A52]' : 'text-[#231F1C]'
+                            }`}
+                          >
+                            <span className="tabular-nums font-bold mr-1.5">{rem.time}</span>
+                            {rem.title}
+                          </p>
+                          <p className="text-xs text-[#615A52]">
+                            {rem.completed
+                              ? `Đã xác nhận lúc ${rem.completedAt}`
+                              : 'Đang chờ bấm xác nhận'}
+                          </p>
+                        </div>
                       </div>
-                    </div>
 
-                    <span
-                      className={`text-xs font-bold whitespace-nowrap shrink-0 ${
-                        rem.completed ? 'text-[#2E7D32]' : 'text-[#E26B3B]'
-                      }`}
-                    >
-                      {rem.completed ? 'Đã xong' : 'Chờ uống'}
-                    </span>
-                  </div>
-                ))}
-              </div>
+                      <span
+                        className={`text-xs font-bold whitespace-nowrap shrink-0 ${
+                          rem.completed ? 'text-[#2E7D32]' : 'text-[#E26B3B]'
+                        }`}
+                      >
+                        {rem.completed ? 'Đã xong' : 'Chờ uống'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
 
             {/* NEW FEATURE 3: Companion Emotional Reports + Closed-Loop Star Review & Preferred Rebook */}
@@ -1442,6 +1477,17 @@ export const FamilyView: React.FC = () => {
                   {reports.length} buổi
                 </span>
               </div>
+
+              {reports.length === 0 && (
+                <div className="rounded-xl bg-[#FAF8F4] border border-dashed border-[#DFD5C7] px-3.5 py-4 text-center space-y-1">
+                  <p className="text-xs font-bold text-[#231F1C]">
+                    Chưa có báo cáo buổi đồng hành nào
+                  </p>
+                  <p className="text-[11px] text-[#615A52]">
+                    Sau khi đặt bạn đồng hành và hoàn thành buổi gặp, báo cáo tinh thần sẽ xuất hiện tại đây.
+                  </p>
+                </div>
+              )}
 
               {reports.slice(0, 3).map((rep) => {
                 const draft = getDraft(rep.id);
@@ -2025,13 +2071,13 @@ export const FamilyView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSenderChoice('buu')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors max-w-[150px] truncate ${
                       senderChoice === 'buu'
                         ? 'bg-white text-[#231F1C] shadow-xs'
                         : 'text-[#615A52]'
                     }`}
                   >
-                    Anh Bửu
+                    {activeFamilyName}
                   </button>
                   <button
                     type="button"
@@ -2050,10 +2096,10 @@ export const FamilyView: React.FC = () => {
               {/* Family Voice Message Recorder (displayed right inside the Locket composer) */}
               <div className="rounded-xl bg-[#FAF7F2] border border-[#E6DDD0] p-3 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
                     <Mic className="w-4 h-4 text-[#E26B3B] shrink-0" />
-                    <span className="text-xs font-extrabold text-[#231F1C]">
-                      Gửi voice của {senderChoice === 'buu' ? 'Anh Bửu' : 'Cháu Ân'}
+                    <span className="text-xs font-extrabold text-[#231F1C] truncate">
+                      Gửi voice của {senderChoice === 'buu' ? activeFamilyName : 'Cháu Ân'}
                     </span>
                   </div>
                   <span className="text-[11px] font-medium text-[#7A6F63]">
@@ -2147,7 +2193,7 @@ export const FamilyView: React.FC = () => {
                     >
                       <Mic className="w-4 h-4 shrink-0" />
                       <span>
-                        Bấm ghi âm giọng {senderChoice === 'buu' ? 'Anh Bửu' : 'Cháu Ân'} gửi Ông Sơn
+                        Bấm ghi âm giọng {senderChoice === 'buu' ? activeFamilyName : 'Cháu Ân'} gửi Ông Sơn
                       </span>
                     </button>
 
@@ -2233,7 +2279,7 @@ export const FamilyView: React.FC = () => {
                       >
                         <div className="w-14 h-14 rounded-lg overflow-hidden shrink-0 border border-[#E6DDD0]">
                           <SafeImage
-                            src={post.imageUrl}
+                            src={resolveLocketPostPhoto(post)}
                             alt={post.senderName}
                             className="w-full h-full object-cover"
                           />
@@ -2930,26 +2976,26 @@ export const FamilyView: React.FC = () => {
       {/* Bottom Tab Bar (3 focused family care tabs) */}
       <nav
         aria-label="Điều hướng Con cháu"
-        className="absolute inset-x-0 bottom-0 bg-white/95 backdrop-blur-md border-t border-[#E7DFD3] grid grid-cols-3 h-16 px-2"
+        className="absolute inset-x-0 bottom-0 bg-[#FFFDFA]/95 backdrop-blur-md border-t border-[#E5DDD0] grid grid-cols-3 h-16 px-2"
       >
         <button
           type="button"
           onClick={() => setTab('dashboard')}
           className={`relative min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
-            tab === 'dashboard' ? 'text-[#E26B3B]' : 'text-[#7D756B] hover:text-[#231F1C]'
+            tab === 'dashboard' ? 'text-[#B85A32]' : 'text-[#7D756B] hover:text-[#1F1C19]'
           }`}
         >
           {tab === 'dashboard' && (
             <motion.span
               layoutId="family-tab-indicator"
               transition={SPRING_SNAPPY}
-              className="absolute top-0 w-8 h-0.5 rounded-full bg-[#E26B3B]"
+              className="absolute top-0 w-8 h-0.5 rounded-full bg-[#B85A32]"
             />
           )}
           <div className="relative">
-            <Home className="w-5 h-5" />
+            <Home className="w-5 h-5 stroke-[1.75]" />
             {dashboardAlertCount > 0 && (
-              <span className="absolute -top-1 -right-2.5 min-w-[16px] px-1 rounded bg-[#E26B3B] text-white text-[9px] font-extrabold leading-tight text-center tabular-nums">
+              <span className="absolute -top-1 -right-2.5 min-w-[16px] px-1 rounded bg-[#B85A32] text-white text-[9px] font-bold leading-tight text-center tabular-nums">
                 {dashboardAlertCount}
               </span>
             )}
@@ -2961,17 +3007,17 @@ export const FamilyView: React.FC = () => {
           type="button"
           onClick={() => setTab('locket')}
           className={`relative min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
-            tab === 'locket' ? 'text-[#E26B3B]' : 'text-[#7D756B] hover:text-[#231F1C]'
+            tab === 'locket' ? 'text-[#B85A32]' : 'text-[#7D756B] hover:text-[#1F1C19]'
           }`}
         >
           {tab === 'locket' && (
             <motion.span
               layoutId="family-tab-indicator"
               transition={SPRING_SNAPPY}
-              className="absolute top-0 w-8 h-0.5 rounded-full bg-[#E26B3B]"
+              className="absolute top-0 w-8 h-0.5 rounded-full bg-[#B85A32]"
             />
           )}
-          <MessageSquareHeart className="w-5 h-5" />
+          <MessageSquareHeart className="w-5 h-5 stroke-[1.75]" />
           <span className="text-[11px] font-bold whitespace-nowrap">Locket & Nhắc</span>
         </button>
 
@@ -2979,20 +3025,20 @@ export const FamilyView: React.FC = () => {
           type="button"
           onClick={() => setTab('booking')}
           className={`relative min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
-            tab === 'booking' ? 'text-[#E26B3B]' : 'text-[#7D756B] hover:text-[#231F1C]'
+            tab === 'booking' ? 'text-[#B85A32]' : 'text-[#7D756B] hover:text-[#1F1C19]'
           }`}
         >
           {tab === 'booking' && (
             <motion.span
               layoutId="family-tab-indicator"
               transition={SPRING_SNAPPY}
-              className="absolute top-0 w-8 h-0.5 rounded-full bg-[#E26B3B]"
+              className="absolute top-0 w-8 h-0.5 rounded-full bg-[#B85A32]"
             />
           )}
           <div className="relative">
-            <HeartHandshake className="w-5 h-5" />
+            <HeartHandshake className="w-5 h-5 stroke-[1.75]" />
             {bookingAlertCount > 0 && (
-              <span className="absolute -top-1 -right-2.5 min-w-[16px] px-1 rounded bg-[#2E7D32] text-white text-[9px] font-extrabold leading-tight text-center tabular-nums">
+              <span className="absolute -top-1 -right-2.5 min-w-[16px] px-1 rounded bg-[#3D6B59] text-white text-[9px] font-bold leading-tight text-center tabular-nums">
                 {bookingAlertCount}
               </span>
             )}

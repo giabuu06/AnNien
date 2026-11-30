@@ -41,34 +41,32 @@ export const ShiftPayoutStrip: React.FC<ShiftPayoutStripProps> = ({
   return (
     <div
       className={`rounded-xl border p-3 space-y-2 tabular-nums ${
-        isCompleted
-          ? 'bg-[#F5FAF5] border-[#D4E8D6]'
-          : isQuotaMet
-            ? 'bg-[#F4FAF4] border-[#CFE6D1]'
-            : 'bg-[#FFFBF4] border-[#EAD4AE]'
+        isCompleted || isQuotaMet
+          ? 'bg-[#EEF4F1] border-[#C9DDD3]'
+          : 'bg-[#F8F5EE] border-[#E5DDD0]'
       }`}
     >
       {/* Top 2-Column Price & Tier Payout Row */}
       <div className="grid grid-cols-2 gap-3 items-center">
         <div className="min-w-0">
-          <p className="text-[10.5px] font-semibold text-[#6B6257] flex items-center gap-1">
+          <p className="text-[10.5px] font-semibold text-[#5A534B] flex items-center gap-1">
             <span>Giá ca ({safeHours}h × 120k)</span>
           </p>
-          <p className="text-sm font-extrabold text-[#231F1C] mt-0.5 truncate">
+          <p className="text-sm font-bold text-[#1F1C19] mt-0.5 truncate">
             {formatVnd(grossAmount)}
           </p>
         </div>
 
-        <div className="min-w-0 text-right border-l border-[#E5DDD0] pl-3">
-          <p className="text-[10.5px] font-bold text-[#2E7D32] flex items-center justify-end gap-1 whitespace-nowrap">
-            <Wallet className="w-3 h-3 shrink-0" />
+        <div className="min-w-0 text-right border-l border-[#DDD4C6] pl-3">
+          <p className="text-[10.5px] font-bold text-[#3D6B59] flex items-center justify-end gap-1 whitespace-nowrap">
+            <Wallet className="w-3 h-3 stroke-[1.8] shrink-0" />
             <span>
               Thực nhận · {currentTier.shortName} ({currentTier.ctvSharePct}%)
             </span>
           </p>
-          <p className="text-base font-extrabold text-[#2E7D32] leading-tight mt-0.5">
+          <p className="text-base font-bold text-[#3D6B59] leading-tight mt-0.5">
             {formatVnd(ctvNetPayout)}
-            <span className="text-[10.5px] font-semibold text-[#4E6B50] ml-1">
+            <span className="text-[10.5px] font-semibold text-[#4E695E] ml-1">
               ({formatKRate(currentTier.ctvHourlyRate)})
             </span>
           </p>
@@ -79,14 +77,14 @@ export const ShiftPayoutStrip: React.FC<ShiftPayoutStripProps> = ({
       <div
         className={`pt-2 border-t text-[11px] leading-snug flex items-start gap-1.5 ${
           isCompleted || isQuotaMet
-            ? 'border-[#DCECDC] text-[#2B5A2E]'
-            : 'border-[#F0E1C6] text-[#7A541C]'
+            ? 'border-[#D1E2D9] text-[#284E3F]'
+            : 'border-[#E5DDD0] text-[#5A534B]'
         }`}
       >
         {isCompleted || isQuotaMet ? (
-          <CheckCircle2 className="w-3.5 h-3.5 text-[#2E7D32] shrink-0 mt-0.5" />
+          <CheckCircle2 className="w-3.5 h-3.5 text-[#3D6B59] stroke-[1.8] shrink-0 mt-0.5" />
         ) : (
-          <Info className="w-3.5 h-3.5 text-[#B08347] shrink-0 mt-0.5" />
+          <Info className="w-3.5 h-3.5 text-[#A6834B] stroke-[1.8] shrink-0 mt-0.5" />
         )}
         <p className="min-w-0">
           {isCompleted ? (

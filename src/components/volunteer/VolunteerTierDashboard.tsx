@@ -6,7 +6,6 @@ import {
   Clock,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Star,
 } from 'lucide-react';
 import {
@@ -177,7 +176,7 @@ export const VolunteerTierProgressScreen: React.FC<VolunteerTierProgressScreenPr
                     </>
                   ) : (
                     <>
-                      <Sparkles className="w-4 h-4 text-[#7EE081] mb-0.5" />
+                      <Star className="w-4 h-4 text-[#7EE081] fill-[#7EE081] mb-0.5" />
                       <span className="text-base font-extrabold text-white leading-none">
                         {totalHours}h
                       </span>

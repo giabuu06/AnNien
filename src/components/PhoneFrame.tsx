@@ -6,8 +6,9 @@ import {
   FileText,
   Info,
   LogOut,
+  MessageCircle,
   RotateCcw,
-  Sparkles,
+  UserRound,
   Wifi,
   X,
 } from 'lucide-react';
@@ -16,6 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import { UserRole } from '../types/annhien';
 import { AssistantDrawer } from './ai/AssistantDrawer';
 import { AdminPinModal } from './auth/AdminPinModal';
+import { SafeImage } from './SafeImage';
 import { AccountSettingsSheet } from './shared/AccountSettingsSheet';
 import {
   AnimatedRoleStage,
@@ -23,6 +25,7 @@ import {
   EASE_SMOOTH,
   SPRING_SNAPPY,
 } from './shared/AnNienMotion';
+import { getNameInitials } from './shared/AvatarEditorPanel';
 import { ExportWordSheet } from './shared/ExportWordSheet';
 import { FamilyConnectionsSheet } from './shared/FamilyConnectionsSheet';
 import { OfflineIndicator, PWAInstallButton } from './shared/PWAInstallButton';
@@ -137,6 +140,7 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
     payouts,
     safetyReports,
     shifts,
+    userProfile,
   } = useAnNhien();
   const { user } = useAuth();
   const topChromeRef = useRef<HTMLDivElement | null>(null);
@@ -240,22 +244,22 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
     isSeniorScreenActive && seniorSettings.themeMode === 'contrast';
 
   const screenBgClass = isSeniorNight
-    ? 'bg-[#191613]'
+    ? 'bg-[#171513]'
     : isSeniorContrast
       ? 'bg-white'
-      : 'bg-[#FAF9F6]';
+      : 'bg-[#F6F2EA]';
 
   const statusBarThemeClass = isSeniorNight
-    ? 'bg-[#191613] text-[#F6F0E6]'
+    ? 'bg-[#171513] text-[#F4EEE5]'
     : isSeniorContrast
-      ? 'bg-white text-[#0B0A09]'
-      : 'bg-[#FAF9F6] text-[#231F1C]';
+      ? 'bg-white text-[#0A0908]'
+      : 'bg-[#F6F2EA] text-[#1F1C19]';
 
   const homeIndicatorBarClass = isSeniorNight
     ? 'bg-white/30'
     : isSeniorContrast
-      ? 'bg-[#0B0A09]/45'
-      : 'bg-[#231F1C]/22';
+      ? 'bg-[#0A0908]/45'
+      : 'bg-[#1F1C19]/22';
 
   // Live actionable counts synchronized across all 4 roles
   const liveRolePendingCounts = useMemo<Record<UserRole, number>>(() => {
@@ -369,12 +373,12 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
               type="button"
               onClick={dismissToast}
               aria-label="Đóng thông báo"
-              className={`pointer-events-auto w-full rounded-2xl px-3.5 py-2.5 text-xs font-bold shadow-lg flex items-center justify-between gap-2.5 text-left transition-opacity active:scale-[0.99] ${
+              className={`pointer-events-auto w-full rounded-2xl px-3.5 py-2.5 text-xs font-semibold shadow-lg flex items-center justify-between gap-2.5 text-left transition-opacity active:scale-[0.99] ${
                 toast.tone === 'safe'
-                  ? 'bg-[#2E7D32] text-white'
+                  ? 'bg-[#3D6B59] text-[#FFFDFA]'
                   : toast.tone === 'sos'
-                    ? 'bg-[#D32F2F] text-white'
-                    : 'bg-[#231F1C] text-[#FAF9F6]'
+                    ? 'bg-[#B92B27] text-white'
+                    : 'bg-[#1F1C19] text-[#F6F2EA]'
               }`}
             >
               <span className="flex items-center gap-2 min-w-0">
@@ -404,29 +408,23 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
           {children}
         </AnimatedRoleStage>
 
-        {/* Floating Subtle AI Care Assistant Trigger (when viewing an active non-senior role) */}
+        {/* Floating Gentle Help & Q&A Trigger (when viewing an active non-senior role) */}
         <AnimatePresence>
           {showRoleOverlayTools && activeRole !== 'senior' && !chatOpen && (
             <motion.button
-              key="floating-ai-trigger"
+              key="floating-help-trigger"
               type="button"
-              initial={{ opacity: 0, y: 14, scale: 0.92 }}
+              initial={{ opacity: 0, y: 14, scale: 0.94 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 12, scale: 0.9 }}
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.95 }}
+              exit={{ opacity: 0, y: 12, scale: 0.92 }}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.96 }}
               transition={SPRING_SNAPPY}
               onClick={() => setChatOpen(true)}
-              className="absolute right-3.5 bottom-[76px] z-30 min-h-[42px] pl-2 pr-3.5 rounded-full bg-[#231F1C]/95 hover:bg-[#3A332E] backdrop-blur-xs text-[#FAF9F6] text-xs font-bold flex items-center gap-2 shadow-[0_10px_24px_-6px_rgba(35,31,28,0.45)] ring-1 ring-[#D7C3A3]/45 whitespace-nowrap"
+              className="absolute right-3.5 bottom-[76px] z-30 min-h-[42px] px-3.5 rounded-full bg-[#FFFDFA]/95 hover:bg-white backdrop-blur-xs text-[#231F1C] text-xs font-bold flex items-center gap-2 shadow-[0_8px_22px_-8px_rgba(31,28,25,0.28)] border border-[#DDD4C6] whitespace-nowrap"
             >
-              <BrandLogoMark
-                size="xs"
-                surface="dark"
-                showAuraOnMount={false}
-                interactive={false}
-                alt="An Niên"
-              />
-              <span>Trợ lý AI</span>
+              <MessageCircle className="w-4 h-4 text-[#B85A32] shrink-0" />
+              <span>Hỏi đáp</span>
             </motion.button>
           )}
         </AnimatePresence>
@@ -480,13 +478,13 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
   );
 
   return (
-    <div className="h-[100dvh] w-full bg-[#FAF9F6] sm:min-h-[100dvh] sm:h-auto sm:luxury-canvas flex flex-col items-center sm:justify-center sm:px-4 sm:py-3 overflow-hidden sm:overflow-x-hidden sm:overflow-y-auto">
+    <div className="h-[100dvh] w-full bg-[#F6F2EA] sm:min-h-[100dvh] sm:h-auto sm:luxury-canvas flex flex-col items-center sm:justify-center sm:px-4 sm:py-3 overflow-hidden sm:overflow-x-hidden sm:overflow-y-auto">
       {/* Desktop Top Brand Bar (Hidden on mobile phones in Real Mode for 100% edge-to-edge native feel) */}
       <div
         ref={topChromeRef}
         className={`w-full max-w-[740px] flex-col items-center gap-2 sm:mb-3 shrink-0 ${
           isDemo
-            ? 'flex px-2.5 pt-2 pb-2 sm:p-0 bg-[#F4EFE6] sm:bg-transparent border-b border-[#E5DDD0] sm:border-0 pt-safe'
+            ? 'flex px-2.5 pt-2 pb-2 sm:p-0 bg-[#EFE9DF] sm:bg-transparent border-b border-[#E5DDD0] sm:border-0 pt-safe'
             : 'hidden sm:flex'
         }`}
       >
@@ -496,16 +494,16 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
               size="sm"
               surface="light"
               alt="Logo An Niên"
-              className="w-8 h-8 sm:w-8 sm:h-8"
+              className="w-8 h-8"
             />
-            <div className="flex items-baseline gap-2 min-w-0">
-              <span className="font-editorial text-xl sm:text-[22px] font-bold tracking-tight text-[#231F1C] whitespace-nowrap leading-none">
+            <div className="flex items-baseline gap-2.5 min-w-0">
+              <span className="font-editorial text-xl sm:text-[22px] font-semibold tracking-tight text-[#1F1C19] whitespace-nowrap leading-none">
                 An Niên
               </span>
-              <span className="text-xs font-medium text-[#6B6257] hidden sm:inline truncate">
+              <span className="text-xs font-medium text-[#6A6258] hidden sm:inline truncate">
                 {isDemo
-                  ? 'Chế độ Xem thử 4 vai trò (Demo)'
-                  : 'Ứng dụng Chăm sóc tinh thần · Bạn đồng hành tuổi vàng'}
+                  ? 'Xem thử 4 vai trò'
+                  : 'Chăm sóc tinh thần · Bạn đồng hành tuổi vàng'}
               </span>
             </div>
           </div>
@@ -516,10 +514,10 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
             <button
               type="button"
               onClick={() => setWordExportOpen(true)}
-              className="min-h-[34px] px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#231F1C] hover:bg-[#3A332E] text-[#FAF9F6] text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors whitespace-nowrap shrink-0"
+              className="min-h-[34px] px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#1F1C19] hover:bg-[#342F2A] text-[#F6F2EA] text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
               title="Tải hồ sơ chức năng chi tiết An Niên dạng Microsoft Word (.docx)"
             >
-              <FileText className="w-3.5 h-3.5 text-[#F5C689] shrink-0" />
+              <FileText className="w-3.5 h-3.5 text-[#D8B986] stroke-[1.75] shrink-0" />
               <span className="hidden sm:inline">Xuất bản Word</span>
               <span className="sm:hidden">Word</span>
             </button>
@@ -529,32 +527,57 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
                 <button
                   type="button"
                   onClick={resetDemo}
-                  className="min-h-[34px] text-xs font-semibold text-[#6B6257] hover:text-[#231F1C] flex items-center gap-1 px-2 py-1.5 rounded-xl hover:bg-white/65 transition-colors whitespace-nowrap shrink-0"
+                  className="min-h-[34px] text-xs font-medium text-[#5A534B] hover:text-[#1F1C19] flex items-center gap-1 px-2 py-1.5 rounded-xl hover:bg-[#FFFDFA]/70 transition-colors whitespace-nowrap shrink-0"
                   title="Khôi phục dữ liệu mẫu ban đầu"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Đặt lại mẫu</span>
+                  <RotateCcw className="w-3.5 h-3.5 stroke-[1.75]" />
+                  <span className="hidden sm:inline">Đặt lại</span>
                 </button>
                 <button
                   type="button"
                   onClick={exitDemoMode}
-                  className="min-h-[34px] px-2.5 py-1.5 rounded-xl bg-white/95 hover:bg-[#FAF4EB] border border-[#DDD3C4] text-xs font-bold text-[#C84B1B] flex items-center gap-1 whitespace-nowrap shrink-0 shadow-2xs"
+                  className="min-h-[34px] px-2.5 py-1.5 rounded-xl bg-[#FFFDFA] hover:bg-[#F6EFE5] border border-[#DDD4C6] text-xs font-semibold text-[#B85A32] flex items-center gap-1 whitespace-nowrap shrink-0"
                   title="Quay lại màn hình đăng nhập Người dùng thật"
                 >
-                  <LogOut className="w-3.5 h-3.5" />
+                  <LogOut className="w-3.5 h-3.5 stroke-[1.75]" />
                   <span>Thoát Demo</span>
                 </button>
               </>
             )}
 
-            {!isDemo && user && (
+            {(!isDemo && user) || (isDemo && (userProfile.isCustomName || userProfile.isCustomPhoto)) ? (
               <button
                 type="button"
                 onClick={() => setAccountSheetOpen(true)}
-                className="min-h-[34px] px-2.5 py-1.5 rounded-xl bg-white/95 hover:bg-[#FAF7F2] border border-[#DDD3C4] text-xs font-bold text-[#231F1C] flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-2xs"
+                title="Mở Tài khoản & Đổi ảnh đại diện"
+                className="min-h-[34px] pl-1.5 pr-2.5 py-1 rounded-xl bg-[#FFFDFA] hover:bg-[#F6EFE5] border border-[#DDD4C6] text-xs font-semibold text-[#1F1C19] flex items-center gap-1.5 whitespace-nowrap shrink-0 max-w-[168px]"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#B08347]" />
-                <span>Tài khoản</span>
+                <span className="w-5 h-5 rounded-full overflow-hidden border border-[#DDD4C6] bg-[#F3E9DC] flex items-center justify-center shrink-0">
+                  {userProfile.photoUrl ? (
+                    <SafeImage
+                      src={userProfile.photoUrl}
+                      alt={userProfile.displayName || 'Tài khoản'}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-[9px] font-extrabold text-[#B85A32]">
+                      {getNameInitials(userProfile.displayName || user?.displayName || 'AN')}
+                    </span>
+                  )}
+                </span>
+                <span className="truncate">
+                  {userProfile.displayName || user?.displayName || 'Tài khoản'}
+                </span>
+              </button>
+            ) : !isDemo ? null : (
+              <button
+                type="button"
+                onClick={() => setAccountSheetOpen(true)}
+                title="Chỉnh sửa ảnh đại diện & Tài khoản"
+                className="min-h-[34px] px-2.5 py-1.5 rounded-xl bg-[#FFFDFA] hover:bg-[#F6EFE5] border border-[#DDD4C6] text-xs font-semibold text-[#1F1C19] flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <UserRound className="w-3.5 h-3.5 text-[#8B7355] stroke-[1.75]" />
+                <span className="hidden sm:inline">Hồ sơ</span>
               </button>
             )}
           </div>
@@ -565,7 +588,7 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
           <div
             role="tablist"
             aria-label="Chuyển đổi 4 vai trò ứng dụng (Chế độ Demo)"
-            className="w-full bg-white/90 backdrop-blur-md border border-[#DFD6C8] rounded-2xl p-1 grid grid-cols-4 gap-1 shadow-[0_8px_24px_-14px_rgba(35,31,28,0.18)]"
+            className="w-full bg-[#FFFDFA]/92 backdrop-blur-md border border-[#E2D9CB] rounded-2xl p-1 grid grid-cols-4 gap-1"
           >
             {ROLE_OPTIONS.map((role) => {
               const isActive = activeRole === role.id;
@@ -580,17 +603,17 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
                   aria-selected={isActive}
                   type="button"
                   onClick={() => setActiveRole(role.id)}
-                  className={`relative min-h-[36px] sm:min-h-[38px] px-1 sm:px-2.5 py-1 rounded-xl text-[10.5px] sm:text-[12.5px] font-bold transition-colors duration-150 flex items-center justify-center gap-1 whitespace-nowrap ${
+                  className={`relative min-h-[36px] sm:min-h-[38px] px-1 sm:px-2.5 py-1 rounded-xl text-[10.5px] sm:text-[12px] font-semibold transition-colors duration-150 flex items-center justify-center gap-1 whitespace-nowrap ${
                     isActive
-                      ? 'text-[#FAF9F6]'
-                      : 'text-[#615A52] hover:text-[#231F1C] hover:bg-[#F5F0E8]/75'
+                      ? 'text-[#FFFDFA]'
+                      : 'text-[#5A534B] hover:text-[#1F1C19] hover:bg-[#F3EDE3]'
                   }`}
                 >
                   {isActive && (
                     <motion.span
                       layoutId="demo-role-active-bg"
                       transition={SPRING_SNAPPY}
-                      className="absolute inset-0 rounded-xl bg-[#231F1C] shadow-sm"
+                      className="absolute inset-0 rounded-xl bg-[#1F1C19]"
                       aria-hidden="true"
                     />
                   )}
@@ -602,13 +625,13 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
                   </span>
 
                   {hasSosBadge && !isActive && (
-                    <span className="relative z-10 px-1 py-0.5 rounded-md bg-[#D32F2F] text-white text-[9px] font-extrabold leading-none shrink-0">
+                    <span className="relative z-10 px-1 py-0.5 rounded-md bg-[#B92B27] text-white text-[9px] font-bold leading-none shrink-0">
                       SOS
                     </span>
                   )}
 
                   {!hasSosBadge && badgeCount > 0 && !isActive && (
-                    <span className="relative z-10 min-w-[16px] h-[16px] px-1 rounded-full bg-[#FF8A5B] text-white text-[10px] font-extrabold flex items-center justify-center leading-none tabular-nums shrink-0">
+                    <span className="relative z-10 min-w-[16px] h-[16px] px-1 rounded-full bg-[#B85A32] text-white text-[10px] font-bold flex items-center justify-center leading-none tabular-nums shrink-0">
                       {badgeCount}
                     </span>
                   )}

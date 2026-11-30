@@ -454,3 +454,15 @@ export interface SafetyReport {
   createdAtLabel: string;
   resolvedAtLabel?: string;
 }
+
+export interface UserProfileState {
+  displayName: string;
+  photoUrl: string;
+  email: string;
+  googleDisplayName: string | null;
+  googlePhotoUrl: string | null;
+  isCustomName: boolean;
+  isCustomPhoto: boolean;
+  isSignedIn: boolean;
+}
+

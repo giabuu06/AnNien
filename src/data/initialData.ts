@@ -17,12 +17,14 @@ import { evaluateCtvTier, type CtvTierEvaluation } from '../lib/ctvTiers';
 
 export const ASSETS = {
   logo: '/assets/aistudio/Screenshot_2026-11-21_112323_670299d3.png',
-  avatarElder: '',
-  avatarBuu: '',
-  avatarAn: '',
-  companionMinhAnh: '',
-  companionQuocBao: '',
-  companionThaoVy: '',
+  avatarElder: 'photo://avatar-elder',
+  avatarBuu: 'photo://avatar-buu',
+  avatarAn: 'photo://avatar-an',
+  companionMinhAnh: 'photo://companion-minh-anh',
+  companionQuocBao: 'photo://companion-quoc-bao',
+  companionThaoVy: 'photo://companion-thao-vy',
+  morningTea: 'photo://morning-tea',
+  companionWalk: 'photo://companion-walk',
 } as const;
 
 export const ALLOWED_SESSION_DURATIONS: readonly SessionDurationHours[] = [1, 2, 3];
@@ -173,7 +175,7 @@ export const MEDICAL_ID_ONG_BA: MedicalID = {
 export const INITIAL_LOCKET_POSTS: LocketPost[] = [
   {
     id: 'locket-1',
-    imageUrl: '',
+    imageUrl: 'photo://locket-pho',
     caption:
       'Bố ơi, hai cha con đang ăn phở trưa nè! Cuối tuần con đưa Ân sang thăm bố, bố nhớ uống thuốc huyết áp đúng giờ nha bố.',
     senderName: 'Anh Bửu',
@@ -183,7 +185,7 @@ export const INITIAL_LOCKET_POSTS: LocketPost[] = [
   },
   {
     id: 'locket-2',
-    imageUrl: '',
+    imageUrl: 'photo://locket-drawing',
     caption:
       'Ông nội ơi, con mới vẽ bức tranh công viên nhiều hoa lắm! Chủ nhật con mang sang tặng ông nội treo phòng khách nhé.',
     senderName: 'Cháu Ân',

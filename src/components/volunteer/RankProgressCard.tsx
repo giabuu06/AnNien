@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Clock,
   ShieldCheck,
-  Sparkles,
   Star,
   TrendingUp,
 } from 'lucide-react';
@@ -130,7 +129,7 @@ const PrecisionStars: React.FC<{ rating: number; isDark: boolean }> = ({
               transition={SPRING_PROGRESS}
               className="absolute inset-y-0 left-0 overflow-hidden"
             >
-              <Star className="w-3.5 h-3.5 text-[#FF9B6A] fill-[#FF9B6A] shrink-0" />
+              <Star className="w-3.5 h-3.5 text-[#D8B986] fill-[#D8B986] shrink-0" />
             </motion.span>
           </span>
         );
@@ -220,8 +219,8 @@ export const RankProgressCard: React.FC<RankProgressCardProps> = ({
       aria-label="Thẻ tiến độ thăng hạng Cộng tác viên"
       className={
         isDark
-          ? 'rounded-2xl bg-gradient-to-br from-[#231F1C] via-[#2C2520] to-[#3A2F26] text-[#FAF9F6] p-4 space-y-3.5 shadow-[0_14px_30px_-16px_rgba(35,31,28,0.55)] border border-[#46392E]'
-          : 'rounded-2xl bg-white text-[#231F1C] p-4 space-y-3.5 border border-[#E7DFD3]'
+          ? 'rounded-2xl bg-[#1F1C19] text-[#F6F2EA] p-4 space-y-3.5 border border-[#352F29]'
+          : 'rounded-2xl bg-[#FFFDFA] text-[#1F1C19] p-4 space-y-3.5 border border-[#E5DDD0]'
       }
     >
       {/* Animated Promotion / Live Metric Delta Strip */}
@@ -236,15 +235,15 @@ export const RankProgressCard: React.FC<RankProgressCardProps> = ({
             className={`rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-bold tabular-nums ${
               liveDelta.promotedTierName
                 ? isDark
-                  ? 'bg-[#2E7D32]/25 border border-[#7EE081]/40 text-[#D9F9DA]'
-                  : 'bg-[#EEF8EF] border border-[#BFE2C2] text-[#1F5C24]'
+                  ? 'bg-[#3D6B59]/30 border border-[#8BC2AA]/40 text-[#D7ECE2]'
+                  : 'bg-[#EEF4F1] border border-[#C9DDD3] text-[#284E3F]'
                 : isDark
-                  ? 'bg-white/10 border border-white/15 text-[#F3C978]'
-                  : 'bg-[#FFF6EE] border border-[#F0C8A8] text-[#B8491C]'
+                  ? 'bg-white/8 border border-white/15 text-[#D8B986]'
+                  : 'bg-[#F8ECE5] border border-[#EBC9B8] text-[#9D4925]'
             }`}
           >
             <span className="flex items-center gap-1.5 min-w-0 truncate">
-              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              <Award className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">
                 {liveDelta.promotedTierName
                   ? `Chúc mừng! Bạn vừa thăng lên ${liveDelta.promotedTierName}`
@@ -524,37 +523,37 @@ export const RankProgressCard: React.FC<RankProgressCardProps> = ({
               className={`h-full w-full rounded-full ${
                 isMaxTier || hoursToNextTier === 0
                   ? isDark
-                    ? 'bg-[#7EE081]'
-                    : 'bg-[#2E7D32]'
-                  : 'bg-gradient-to-r from-[#E26B3B] to-[#F3C978]'
+                    ? 'bg-[#8BC2AA]'
+                    : 'bg-[#3D6B59]'
+                  : 'bg-gradient-to-r from-[#B85A32] to-[#D8B986]'
               }`}
             />
           </div>
 
           <div className="flex items-center justify-between gap-2 text-[10.5px] tabular-nums">
-            <span className={isDark ? 'text-[#D7CCC0]' : 'text-[#5C554C]'}>
+            <span className={isDark ? 'text-[#CFC6B8]' : 'text-[#5A534B]'}>
               {blockedByRatingForTier ? (
                 <>
                   Đủ mốc {blockedByRatingForTier.minHours}h cho{' '}
-                  <strong className={isDark ? 'text-white' : 'text-[#231F1C]'}>
+                  <strong className={isDark ? 'text-white' : 'text-[#1F1C19]'}>
                     {blockedByRatingForTier.name}
                   </strong>
                 </>
               ) : nextTier ? (
                 <>
                   Còn{' '}
-                  <strong className={isDark ? 'text-[#F3C978]' : 'text-[#C84B1B]'}>
+                  <strong className={isDark ? 'text-[#D8B986]' : 'text-[#B85A32]'}>
                     <AnimatedValue value={hoursToNextTier} suffix=" giờ" />
                   </strong>{' '}
                   (≈ {shifts2hRemaining} ca 2h) để nhận{' '}
-                  <strong className={isDark ? 'text-[#7EE081]' : 'text-[#2E7D32]'}>
+                  <strong className={isDark ? 'text-[#8BC2AA]' : 'text-[#3D6B59]'}>
                     {nextTier.ctvSharePct}% ({formatKRate(nextTier.ctvHourlyRate)})
                   </strong>
                 </>
               ) : (
                 <>
                   Đạt danh hiệu cao nhất{' '}
-                  <strong className={isDark ? 'text-white' : 'text-[#231F1C]'}>
+                  <strong className={isDark ? 'text-white' : 'text-[#1F1C19]'}>
                     Đại sứ Kim Cương
                   </strong>
                 </>
@@ -577,10 +576,10 @@ export const RankProgressCard: React.FC<RankProgressCardProps> = ({
           <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
             <span
               className={`font-bold flex items-center gap-1.5 ${
-                isDark ? 'text-[#F2EAE0]' : 'text-[#231F1C]'
+                isDark ? 'text-[#F2EAE0]' : 'text-[#1F1C19]'
               }`}
             >
-              <Star className="w-3.5 h-3.5 text-[#FF9B6A] fill-[#FF9B6A] shrink-0" />
+              <Star className="w-3.5 h-3.5 text-[#D8B986] fill-[#D8B986] shrink-0" />
               <span>Điểm đánh giá sao</span>
             </span>
             <div className="flex items-center gap-1.5 whitespace-nowrap">

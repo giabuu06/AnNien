@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
 import {
+  ArrowLeftRight,
+  Camera,
   Check,
   ChevronRight,
   FileText,
   GraduationCap,
   Lock,
   LogOut,
+  Pencil,
   RotateCcw,
   Shield,
   ShieldCheck,
-  Sparkles,
   UserPlus,
   UserRound,
   Users,
@@ -21,6 +23,7 @@ import { formatPhoneDisplay } from '../../lib/phoneContacts';
 import { UserRole } from '../../types/annhien';
 import { SafeImage } from '../SafeImage';
 import { AnimatedBottomSheet } from './AnNienMotion';
+import { AvatarEditorPanel, getNameInitials } from './AvatarEditorPanel';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface AccountSettingsSheetProps {
@@ -51,6 +54,8 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
     enterDemoMode,
     exitDemoMode,
     activeRole,
+    accountRole,
+    adminUnlocked,
     selectAccountRole,
     setWordExportOpen,
     setConnectionsSheetOpen,
@@ -58,30 +63,56 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
     friends,
     incomingRequests,
     resetDemo,
-    adminUnlocked,
+    userProfile,
   } = useAnNhien();
   const { user, signOut } = useAuth();
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const [showAvatarEditor, setShowAvatarEditor] = useState(false);
+  const [showRoleChanger, setShowRoleChanger] = useState(false);
   const [switchingRole, setSwitchingRole] = useState<UserRole | null>(null);
 
+  const effectiveRole: UserRole =
+    appMode === 'real' ? (accountRole ?? activeRole) : activeRole;
+  const currentRoleMeta =
+    ROLE_LIST.find((r) => r.id === effectiveRole) ?? ROLE_LIST[0];
+  const CurrentRoleIcon = currentRoleMeta.icon;
+
+  const handleCloseSheet = () => {
+    setShowPrivacy(false);
+    setShowAvatarEditor(false);
+    setShowRoleChanger(false);
+    onClose();
+  };
+
   const handleRoleSwitch = async (role: UserRole) => {
-    if (role === activeRole) {
-      onClose();
+    if (role === effectiveRole) {
+      setShowRoleChanger(false);
+      handleCloseSheet();
+      return;
+    }
+    if (appMode === 'real' && role === 'admin' && !adminUnlocked) {
+      handleCloseSheet();
+      onRequestAdminPin();
       return;
     }
     setSwitchingRole(role);
     try {
       await selectAccountRole(role);
-      onClose();
+      setShowRoleChanger(false);
+      handleCloseSheet();
     } finally {
       setSwitchingRole(null);
     }
   };
 
+  const resolvedDisplayName =
+    userProfile.displayName || user?.displayName || 'Khách trải nghiệm Demo';
+  const resolvedPhotoUrl = userProfile.photoUrl || '';
+
   return (
     <AnimatedBottomSheet
       open={open}
-      onClose={onClose}
+      onClose={handleCloseSheet}
       ariaLabel="Tài khoản và Cài đặt An Niên"
       backdropClass="bg-black/50 backdrop-blur-[2px]"
       sheetClassName="w-full max-h-[88%] bg-[#FAF9F6] rounded-t-3xl border-t border-[#E6DDD0] shadow-2xl flex flex-col overflow-hidden"
@@ -91,19 +122,33 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
         <div className="px-4 py-3 border-b border-[#EAE2D6] flex items-center justify-between gap-2 shrink-0">
           <div>
             <h2 className="text-base font-extrabold text-[#231F1C]">
-              {showPrivacy ? 'Chính sách Bảo mật & Quyền riêng tư' : 'Tài khoản & Cài đặt'}
+              {showPrivacy
+                ? 'Chính sách Bảo mật & Quyền riêng tư'
+                : showAvatarEditor
+                  ? 'Chỉnh sửa ảnh đại diện & tên'
+                  : 'Tài khoản & Cài đặt'}
             </h2>
             <p className="text-[11px] text-[#615A52]">
               {showPrivacy
                 ? 'Minh bạch dữ liệu người dùng An Niên'
-                : appMode === 'demo'
-                  ? 'Chế độ Xem thử 4 vai trò (Demo)'
-                  : 'Chế độ Người dùng thật · Đồng bộ Cloud SQL'}
+                : showAvatarEditor
+                  ? 'Tải ảnh từ máy, chọn ảnh mẫu hoặc khôi phục từ Google'
+                  : appMode === 'demo'
+                    ? 'Chế độ Xem thử Demo (dữ liệu mẫu riêng)'
+                    : 'Tài khoản độc lập · Dữ liệu tách biệt theo tài khoản'}
             </p>
           </div>
           <button
             type="button"
-            onClick={() => (showPrivacy ? setShowPrivacy(false) : onClose())}
+            onClick={() => {
+              if (showPrivacy) {
+                setShowPrivacy(false);
+              } else if (showAvatarEditor) {
+                setShowAvatarEditor(false);
+              } else {
+                handleCloseSheet();
+              }
+            }}
             className="min-w-[40px] min-h-[40px] rounded-xl bg-[#EFEAE2] flex items-center justify-center text-[#231F1C]"
             aria-label="Đóng cài đặt"
           >
@@ -127,9 +172,9 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
                 </p>
               </div>
               <div className="space-y-1 border-t border-[#EAE2D6] pt-3">
-                <h3 className="font-extrabold text-sm">3. Micro, Ảnh Locket & Trợ lý AI</h3>
+                <h3 className="font-extrabold text-sm">3. Micro, Ảnh Locket &amp; Góc hỏi đáp</h3>
                 <p className="text-[#5C5852]">
-                  Ảnh chụp và lời nhắn thoại trên Locket chỉ chia sẻ giữa người cao tuổi và thành viên gia đình. Nội dung hỏi Trợ lý AI hoặc chép lời thoại được gửi qua máy chủ bảo mật của An Niên và không tiết lộ khóa bảo mật hay bán cho bên thứ ba.
+                  Ảnh chụp và lời nhắn thoại trên Locket chỉ chia sẻ giữa người cao tuổi và thành viên gia đình. Nội dung hỏi đáp hoặc chép lời thoại được gửi qua máy chủ bảo mật của An Niên và không tiết lộ khóa bảo mật hay bán cho bên thứ ba.
                 </p>
               </div>
               <div className="space-y-1 border-t border-[#EAE2D6] pt-3">
@@ -147,29 +192,53 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
                 Quay lại Tài khoản
               </button>
             </div>
+          ) : showAvatarEditor ? (
+            <AvatarEditorPanel onDone={() => setShowAvatarEditor(false)} />
           ) : (
             <>
-              {/* Profile Summary */}
-              <div className="flex items-center gap-3 pb-4 border-b border-[#EAE2D6]">
-                <div className="w-12 h-12 rounded-full overflow-hidden border border-[#E2D9CB] bg-white shrink-0 flex items-center justify-center">
-                  {user?.photoURL ? (
-                    <SafeImage
-                      src={user.photoURL}
-                      alt={user.displayName || 'Tài khoản'}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <UserRound className="w-6 h-6 text-[#8A7152]" />
-                  )}
-                </div>
+              {/* Profile Summary with 1-Tap Avatar & Display Name Editor */}
+              <div className="flex items-center gap-3.5 pb-4 border-b border-[#EAE2D6]">
+                <button
+                  type="button"
+                  onClick={() => setShowAvatarEditor(true)}
+                  aria-label="Đổi ảnh đại diện"
+                  className="relative w-14 h-14 rounded-full overflow-visible shrink-0 group"
+                >
+                  <div className="w-14 h-14 rounded-full overflow-hidden border border-[#E2D9CB] bg-[#F3E9DC] flex items-center justify-center">
+                    {resolvedPhotoUrl ? (
+                      <SafeImage
+                        src={resolvedPhotoUrl}
+                        alt={resolvedDisplayName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-base font-extrabold text-[#B85A32]">
+                        {getNameInitials(resolvedDisplayName)}
+                      </span>
+                    )}
+                  </div>
+                  <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-[#231F1C] group-hover:bg-[#B85A32] text-white border-2 border-[#FAF9F6] flex items-center justify-center transition-colors">
+                    <Camera className="w-3 h-3" />
+                  </span>
+                </button>
+
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-extrabold text-[#231F1C] truncate">
-                    {user?.displayName || 'Khách trải nghiệm Demo'}
+                    {resolvedDisplayName}
                   </p>
-                  <p className="text-xs text-[#615A52] truncate">
-                    {user?.email || 'Chưa đăng nhập tài khoản Google'}
+                  <p className="text-xs text-[#615A52] truncate mt-0.5">
+                    {userProfile.email || user?.email || 'Chưa đăng nhập tài khoản Google'}
                   </p>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowAvatarEditor(true)}
+                  className="min-h-[40px] px-3 rounded-xl bg-white hover:bg-[#FAF5ED] border border-[#DFD5C7] text-xs font-extrabold text-[#231F1C] flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                >
+                  <Pencil className="w-3.5 h-3.5 text-[#B85A32]" />
+                  <span>Đổi ảnh</span>
+                </button>
               </div>
 
               {/* Family & Friend Phone Connections — Strictly for Senior & Family roles */}
@@ -213,47 +282,95 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
                 </div>
               )}
 
-              {/* Role Switching Section */}
-              <div className="space-y-2">
-                <p className="text-xs font-extrabold text-[#615A52]">
-                  Đổi vai trò hiển thị trên ứng dụng
-                </p>
-                <div className="divide-y divide-[#EFEAE2] bg-white rounded-2xl border border-[#E6DDD0] overflow-hidden">
-                  {ROLE_LIST.map((item) => {
-                    const Icon = item.icon;
-                    const isCurrent = activeRole === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        disabled={switchingRole !== null}
-                        onClick={() => void handleRoleSwitch(item.id)}
-                        className={`w-full min-h-[56px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors ${
-                          isCurrent ? 'bg-[#FAF5ED]' : 'hover:bg-[#FAF9F6]'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <Icon
-                            className={`w-4 h-4 shrink-0 ${
-                              isCurrent ? 'text-[#C84B1B]' : 'text-[#615A52]'
-                            }`}
-                          />
-                          <div className="min-w-0">
-                            <p className="text-xs font-extrabold text-[#231F1C] truncate">
-                              {item.label}
-                            </p>
-                            <p className="text-[11px] text-[#615A52] truncate">{item.sub}</p>
-                          </div>
-                        </div>
-                        {isCurrent ? (
-                          <Check className="w-4 h-4 text-[#2E7D32] shrink-0" />
-                        ) : (
-                          <ChevronRight className="w-4 h-4 text-[#9C9489] shrink-0" />
-                        )}
-                      </button>
-                    );
-                  })}
+              {/* Single-Role Card + Collapsible Role Switcher */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-extrabold text-[#615A52]">
+                    {appMode === 'real'
+                      ? 'Vai trò của tài khoản này'
+                      : 'Vai trò đang xem trong Demo'}
+                  </p>
+                  {appMode === 'real' && (
+                    <button
+                      type="button"
+                      onClick={() => setShowRoleChanger((v) => !v)}
+                      className="text-xs font-bold text-[#C84B1B] hover:underline"
+                    >
+                      {showRoleChanger ? 'Thu gọn' : 'Đổi vai trò'}
+                    </button>
+                  )}
                 </div>
+
+                {appMode === 'real' && !showRoleChanger ? (
+                  <div className="bg-white rounded-2xl border border-[#E6DDD0] p-3.5 space-y-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-[#FAF5ED] border border-[#E6DDD0] text-[#C84B1B] flex items-center justify-center shrink-0">
+                        <CurrentRoleIcon className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-extrabold text-[#231F1C] truncate">
+                          {currentRoleMeta.label}
+                        </p>
+                        <p className="text-[11px] text-[#615A52] truncate mt-0.5">
+                          {currentRoleMeta.sub}
+                        </p>
+                      </div>
+                      <Check className="w-4 h-4 text-[#2E7D32] shrink-0" />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowRoleChanger(true)}
+                      className="w-full min-h-[42px] px-3 rounded-xl bg-[#FAF5ED] hover:bg-[#F3EADF] border border-[#E6DDD0] text-xs font-bold text-[#231F1C] flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <ArrowLeftRight className="w-3.5 h-3.5 text-[#C84B1B]" />
+                      <span>Đổi sang vai trò khác khi cần</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-[#EFEAE2] bg-white rounded-2xl border border-[#E6DDD0] overflow-hidden">
+                    {ROLE_LIST.map((item) => {
+                      const Icon = item.icon;
+                      const isCurrent = effectiveRole === item.id;
+                      const needsPin =
+                        appMode === 'real' && item.id === 'admin' && !adminUnlocked;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          disabled={switchingRole !== null}
+                          onClick={() => void handleRoleSwitch(item.id)}
+                          className={`w-full min-h-[56px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors ${
+                            isCurrent ? 'bg-[#FAF5ED]' : 'hover:bg-[#FAF9F6]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <Icon
+                              className={`w-4 h-4 shrink-0 ${
+                                isCurrent ? 'text-[#C84B1B]' : 'text-[#615A52]'
+                              }`}
+                            />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <p className="text-xs font-extrabold text-[#231F1C] truncate">
+                                  {item.label}
+                                </p>
+                                {needsPin && (
+                                  <Lock className="w-3 h-3 text-[#8B7355] shrink-0" />
+                                )}
+                              </div>
+                              <p className="text-[11px] text-[#615A52] truncate">{item.sub}</p>
+                            </div>
+                          </div>
+                          {isCurrent ? (
+                            <Check className="w-4 h-4 text-[#2E7D32] shrink-0" />
+                          ) : (
+                            <ChevronRight className="w-4 h-4 text-[#9C9489] shrink-0" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* App Installation & Export Tools */}
@@ -306,8 +423,8 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
                       className="w-full min-h-[48px] px-3.5 flex items-center justify-between text-xs font-bold text-[#231F1C] hover:bg-[#FAF9F6]"
                     >
                       <span className="flex items-center gap-2.5">
-                        <Sparkles className="w-4 h-4 text-[#B08347]" />
-                        <span>Mở Chế độ Demo 4 vai trò (Thuyết trình)</span>
+                        <ArrowLeftRight className="w-4 h-4 text-[#B08347]" />
+                        <span>Xem thử chế độ Demo riêng (không ảnh hưởng tài khoản)</span>
                       </span>
                       <ChevronRight className="w-4 h-4 text-[#9C9489]" />
                     </button>
@@ -321,8 +438,8 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
                       className="w-full min-h-[48px] px-3.5 flex items-center justify-between text-xs font-bold text-[#231F1C] hover:bg-[#FAF9F6]"
                     >
                       <span className="flex items-center gap-2.5">
-                        <Sparkles className="w-4 h-4 text-[#C84B1B]" />
-                        <span>Thoát Demo · Quay về Chế độ Người dùng thật</span>
+                        <ArrowLeftRight className="w-4 h-4 text-[#C84B1B]" />
+                        <span>Thoát Demo · Quay về tài khoản độc lập</span>
                       </span>
                       <ChevronRight className="w-4 h-4 text-[#9C9489]" />
                     </button>
@@ -338,7 +455,11 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
                   >
                     <span className="flex items-center gap-2.5">
                       <RotateCcw className="w-4 h-4" />
-                      <span>Đặt lại dữ liệu ban đầu</span>
+                      <span>
+                        {appMode === 'real'
+                          ? 'Xóa toàn bộ dữ liệu tài khoản (về trống)'
+                          : 'Đặt lại dữ liệu mẫu Demo'}
+                      </span>
                     </span>
                     <ChevronRight className="w-4 h-4 text-[#9C9489]" />
                   </button>

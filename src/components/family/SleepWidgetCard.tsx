@@ -17,9 +17,10 @@ function qualityText(q: SleepQuality): { label: string; colorClass: string } {
 }
 
 export const SleepWidgetCard: React.FC = () => {
-  const { sleepTracker, toggleElderSleep, updateTodaySleepLog } = useAnNhien();
+  const { appMode, sleepTracker, toggleElderSleep, updateTodaySleepLog } = useAnNhien();
   const history = sleepTracker.history;
   const todayLog = history[history.length - 1];
+  const hasHistory = history.length > 0;
 
   const [selectedDayId, setSelectedDayId] = useState<string>(todayLog?.id ?? '');
   const [editing, setEditing] = useState(false);
@@ -129,16 +130,22 @@ export const SleepWidgetCard: React.FC = () => {
                     sleepTracker.isSleeping ? 'text-[#C8D0E4]' : 'text-[#8A7152]'
                   }`}
                 >
-                  Giấc ngủ Ông Sơn · Kiểu Widgetable
+                  {appMode === 'demo' ? 'Giấc ngủ Ông Sơn' : 'Nhật ký giấc ngủ gia đình'}
                 </p>
                 <p
                   className={`text-xs font-extrabold truncate ${
-                    sleepTracker.isSleeping ? 'text-[#F5C689]' : todayQuality.colorClass
+                    sleepTracker.isSleeping
+                      ? 'text-[#F5C689]'
+                      : hasHistory
+                        ? todayQuality.colorClass
+                        : 'text-[#6B6257]'
                   }`}
                 >
                   {sleepTracker.isSleeping
                     ? 'Đang ngủ yên giấc'
-                    : `Đã thức dậy · ${todayQuality.label}`}
+                    : hasHistory
+                      ? `Đã thức dậy · ${todayQuality.label}`
+                      : 'Chưa có dữ liệu giấc ngủ'}
                 </p>
               </div>
             </div>
@@ -147,14 +154,18 @@ export const SleepWidgetCard: React.FC = () => {
               <span className="text-[28px] font-extrabold leading-none tracking-tight tabular-nums">
                 {sleepTracker.isSleeping
                   ? formatHoursMinutes(liveElapsedMinutes)
-                  : formatHoursMinutes(todayLog?.durationMinutes ?? 465)}
+                  : formatHoursMinutes(todayLog?.durationMinutes ?? 0)}
               </span>
               <span
                 className={`text-xs font-medium ${
                   sleepTracker.isSleeping ? 'text-[#B8C1D6]' : 'text-[#6B6257]'
                 }`}
               >
-                {sleepTracker.isSleeping ? 'đã ngủ tính đến lúc này' : 'đêm qua'}
+                {sleepTracker.isSleeping
+                  ? 'đã ngủ tính đến lúc này'
+                  : hasHistory
+                    ? 'đêm qua'
+                    : 'chưa ghi nhận'}
               </span>
             </div>
           </div>
@@ -216,10 +227,12 @@ export const SleepWidgetCard: React.FC = () => {
             <Clock className="w-3.5 h-3.5 shrink-0 opacity-80" />
             {sleepTracker.isSleeping ? (
               <span>Bắt đầu ngủ lúc {sleepStartClock}</span>
-            ) : (
+            ) : todayLog ? (
               <span>
-                Đi ngủ {todayLog?.bedTime} · Dậy {todayLog?.wakeTime}
+                Đi ngủ {todayLog.bedTime} · Dậy {todayLog.wakeTime}
               </span>
+            ) : (
+              <span>Chưa lưu giờ ngủ · Bấm “Chỉnh giờ” để nhập</span>
             )}
           </div>
 
@@ -345,7 +358,17 @@ export const SleepWidgetCard: React.FC = () => {
           </div>
         )}
 
-        {/* 7-Bar Interactive Chart */}
+        {/* 7-Bar Interactive Chart or Empty State */}
+        {!hasHistory ? (
+          <div className="rounded-xl bg-[#FAF8F4] border border-dashed border-[#DFD5C7] px-3.5 py-5 text-center space-y-1">
+            <p className="text-xs font-bold text-[#231F1C]">
+              Chưa có nhật ký giấc ngủ nào
+            </p>
+            <p className="text-[11px] text-[#6B6257] leading-relaxed">
+              Bấm “Đang đi ngủ” hoặc “Chỉnh giờ” ở trên để bắt đầu ghi nhận giấc ngủ hằng đêm.
+            </p>
+          </div>
+        ) : (
         <div className="relative pt-3 pb-1">
           {/* Dashed 7.5h Goal Reference Line */}
           <div
@@ -423,6 +446,7 @@ export const SleepWidgetCard: React.FC = () => {
             })}
           </div>
         </div>
+        )}
       </div>
     </section>
   );

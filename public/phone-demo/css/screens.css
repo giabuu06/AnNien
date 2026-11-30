@@ -287,56 +287,71 @@
 }
 
 /* ==========================================================================
-   ROLE 1: NGƯỜI CAO TUỔI (SCALED TYPOGRAPHY + 4-SESSION PILLBOX)
+   ROLE 1: NGƯỜI CAO TUỔI (SCALED TYPOGRAPHY + SPACIOUS 2×2 PILLBOX)
    ========================================================================== */
 
+.role-senior .scroll-body {
+  padding: 16px 20px 26px;
+  gap: 20px;
+}
+
+.role-senior .card {
+  padding: 20px;
+  border-radius: 26px;
+}
+
 .role-senior .screen-title {
-  font-size: calc(23px * var(--senior-scale));
+  font-size: calc(24px * var(--senior-scale));
 }
 
 .role-senior .card-title {
-  font-size: calc(15.5px * var(--senior-scale));
+  font-size: calc(16.5px * var(--senior-scale));
 }
 
 .role-senior .screen-sub,
 .role-senior .pill-desc,
 .role-senior .meta-text {
-  font-size: calc(12.5px * var(--senior-scale));
+  font-size: calc(13.5px * var(--senior-scale));
 }
 
 .role-senior .pill-name,
 .role-senior .btn {
-  font-size: calc(14px * var(--senior-scale));
+  font-size: calc(15px * var(--senior-scale));
 }
 
-/* 4-Session Pillbox Tabs */
+.role-senior .btn {
+  min-height: 54px;
+  border-radius: 18px;
+}
+
+/* Spacious 2×2 Pillbox Compartment Tabs */
 .session-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  margin-bottom: 12px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
 }
 
 .session-tab {
-  min-height: 52px;
-  padding: 6px 4px;
-  border-radius: 13px;
-  border: 1px solid var(--border-subtle);
+  min-height: 66px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  border: 2px solid var(--border-subtle);
   background: var(--surface-soft);
   color: var(--ink-muted);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  font-size: 12px;
+  gap: 4px;
+  font-size: 14px;
   font-weight: 800;
 }
 
 .session-tab__time {
-  font-size: 10px;
-  font-weight: 600;
-  opacity: 0.85;
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.88;
   font-variant-numeric: tabular-nums;
 }
 
@@ -356,16 +371,16 @@
 .pill-list {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  margin-bottom: 12px;
+  gap: 12px;
+  margin-bottom: 16px;
 }
 
 .pill-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 11px 12px;
-  border-radius: 15px;
+  gap: 14px;
+  padding: 14px 15px;
+  border-radius: 18px;
   background: var(--surface-soft);
   border: 1px solid var(--border-subtle);
 }

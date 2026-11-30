@@ -47,6 +47,7 @@ const ActiveRoleViewport: React.FC = () => {
     cloudStateLoaded,
     selectAccountRole,
     setAdminPinOpen,
+    adminUnlocked,
     activeRole,
   } = useAnNhien();
 
@@ -222,6 +223,25 @@ const ActiveRoleViewport: React.FC = () => {
         <PhoneFrame showRoleOverlayTools={false} transitionOverlay={overlayNode}>
           <WelcomeAuthScreen
             mode="onboarding"
+            onEnterDemo={enterDemoMode}
+            onSelectRole={async (role) => {
+              if (role === 'admin' && !adminUnlocked) {
+                setAdminPinOpen(true);
+                return;
+              }
+              await selectAccountRole(role);
+            }}
+            onOpenAdminPin={() => setAdminPinOpen(true)}
+          />
+        </PhoneFrame>
+      );
+    }
+
+    if (accountRole === 'admin' && !adminUnlocked) {
+      return (
+        <PhoneFrame showRoleOverlayTools={false} transitionOverlay={overlayNode}>
+          <WelcomeAuthScreen
+            mode="admin_gate"
             onEnterDemo={enterDemoMode}
             onSelectRole={async (role) => {
               await selectAccountRole(role);

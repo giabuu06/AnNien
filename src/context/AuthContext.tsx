@@ -4,6 +4,7 @@ import {
   onAuthStateChanged,
   signInWithPopup,
   signOut as firebaseSignOut,
+  updateProfile,
 } from 'firebase/auth';
 import { auth, googleAuthProvider } from '../lib/firebase';
 
@@ -14,6 +15,10 @@ interface AuthContextValue {
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   getIdToken: (forceRefresh?: boolean) => Promise<string | null>;
+  updateAuthDisplayProfile: (patch: {
+    displayName?: string;
+    photoURL?: string;
+  }) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -62,6 +67,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  const updateAuthDisplayProfile = useCallback(
+    async (patch: { displayName?: string; photoURL?: string }) => {
+      if (!auth.currentUser) return;
+      try {
+        const safePatch: { displayName?: string; photoURL?: string } = {};
+        if (typeof patch.displayName === 'string' && patch.displayName.trim()) {
+          safePatch.displayName = patch.displayName.trim();
+        }
+        // Firebase Auth photoURL has a ~2KB limit, so only sync HTTPS URLs directly
+        if (
+          typeof patch.photoURL === 'string' &&
+          patch.photoURL.startsWith('https://') &&
+          patch.photoURL.length <= 1024
+        ) {
+          safePatch.photoURL = patch.photoURL;
+        }
+        if (Object.keys(safePatch).length > 0) {
+          await updateProfile(auth.currentUser, safePatch);
+          setUser(auth.currentUser);
+        }
+      } catch {
+        // Non-blocking: Cloud SQL remains the primary source of truth for custom avatars
+      }
+    },
+    []
+  );
+
   const contextValue = useMemo(
     () => ({
       user,
@@ -70,8 +102,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       signInWithGoogle,
       signOut,
       getIdToken,
+      updateAuthDisplayProfile,
     }),
-    [user, loading, authError, signInWithGoogle, signOut, getIdToken]
+    [user, loading, authError, signInWithGoogle, signOut, getIdToken, updateAuthDisplayProfile]
   );
 
   return (

@@ -93,10 +93,10 @@ export const AssistantDrawer: React.FC = () => {
             />
             <div className="min-w-0">
               <h2 className="text-sm font-extrabold text-[#231F1C] truncate">
-                Trợ lý Chăm sóc An Niên
+                Góc hỏi đáp An Niên
               </h2>
               <p className="text-[11px] text-[#615A52] truncate">
-                Tư vấn sức khỏe tinh thần · Dinh dưỡng & đồng hành
+                Gợi ý chuyện ăn uống, nghỉ ngơi &amp; đồng hành mỗi ngày
               </p>
             </div>
           </div>

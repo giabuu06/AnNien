@@ -58,6 +58,7 @@ import {
   updatePeerVerificationByAdminDb,
   updateShiftDb,
   updateUserPhoneDb,
+  updateUserProfileDb,
   verifyPaymentTransactionDb,
 } from './src/db/repository.ts';
 import { normalizeVietnamesePhone } from './src/lib/phoneContacts.ts';
@@ -185,6 +186,72 @@ async function startServer() {
     } catch (error: unknown) {
       const message =
         error instanceof Error ? error.message : 'Không thể cập nhật số điện thoại.';
+      return res.status(500).json({ error: message });
+    }
+  });
+
+  app.put('/api/profile', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const uid = req.user!.uid;
+      const email = req.user!.email || `${uid}@annhien.app`;
+      await getOrCreateUser(uid, email, req.user!.name, req.user!.picture);
+
+      const body = (req.body ?? {}) as {
+        displayName?: unknown;
+        photoUrl?: unknown;
+      };
+
+      let nextDisplayName: string | undefined;
+      if (body.displayName !== undefined) {
+        if (typeof body.displayName !== 'string') {
+          return res.status(400).json({ error: 'Tên hiển thị không hợp lệ.' });
+        }
+        const trimmed = body.displayName.trim().replace(/\s+/g, ' ');
+        if (trimmed.length < 2 || trimmed.length > 60) {
+          return res.status(400).json({
+            error: 'Tên hiển thị cần từ 2 đến 60 ký tự.',
+          });
+        }
+        nextDisplayName = trimmed;
+      }
+
+      let nextPhotoUrl: string | null | undefined;
+      if (body.photoUrl !== undefined) {
+        if (body.photoUrl === null || body.photoUrl === '') {
+          nextPhotoUrl = '';
+        } else if (typeof body.photoUrl === 'string') {
+          const candidate = body.photoUrl.trim();
+          const isCuratedToken = /^photo:\/\/[a-z0-9-]+$/i.test(candidate);
+          const isHttpsUrl =
+            candidate.startsWith('https://') &&
+            candidate.length <= 1024 &&
+            !candidate.includes(' ') &&
+            !/[<>"'`]/.test(candidate);
+          const isSafeDataImage =
+            /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(candidate) &&
+            candidate.length <= 450000;
+
+          if (!isCuratedToken && !isHttpsUrl && !isSafeDataImage) {
+            return res.status(400).json({
+              error:
+                'Ảnh đại diện chưa hợp lệ hoặc dung lượng quá lớn. Vui lòng chọn ảnh JPEG, PNG hoặc WebP.',
+            });
+          }
+          nextPhotoUrl = candidate;
+        } else {
+          return res.status(400).json({ error: 'Định dạng ảnh đại diện không hợp lệ.' });
+        }
+      }
+
+      const result = await updateUserProfileDb(uid, {
+        displayName: nextDisplayName,
+        photoUrl: nextPhotoUrl,
+      });
+
+      return res.json(result);
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error ? error.message : 'Không thể lưu hồ sơ cá nhân.';
       return res.status(500).json({ error: message });
     }
   });
@@ -429,7 +496,7 @@ async function startServer() {
       const uid = req.user!.uid;
       const body = req.body ?? {};
       const result = await sendPeerMessageDb(uid, String(req.params.id), {
-        senderName: String(body.senderName || 'Ông Mai Thái Sơn'),
+        senderName: String(body.senderName || req.user!.name || 'Người cao tuổi'),
         textContent: String(body.textContent || ''),
         isVoice: body.isVoice !== false,
         voiceDurationSec: Number(body.voiceDurationSec || 4),
@@ -460,7 +527,7 @@ async function startServer() {
         age: Number(body.age || 72),
         area: String(body.area || 'Quận 3, TP.HCM'),
         hobbies: Array.isArray(body.hobbies) ? body.hobbies : ['Cờ tướng', 'Dưỡng sinh'],
-        suggestedByName: String(body.suggestedByName || 'Anh Bửu (Con trai)'),
+        suggestedByName: String(body.suggestedByName || req.user!.name || 'Gia đình'),
         note: String(body.note || ''),
       });
       if (!result.ok) {
@@ -752,6 +819,15 @@ async function startServer() {
         return res.status(400).json({ error: 'Vai trò tài khoản không hợp lệ.' });
       }
       const uid = req.user!.uid;
+      if (role === 'admin') {
+        const headerToken = req.header('x-admin-token');
+        if (!verifyAdminToken(headerToken, uid)) {
+          return res.status(403).json({
+            error: 'Vui lòng xác thực mã PIN Quản trị viên 6 chữ số để sử dụng vai trò Quản trị.',
+            requiresAdminPin: true,
+          });
+        }
+      }
       const email = req.user!.email || `${uid}@annhien.app`;
       await getOrCreateUser(uid, email, req.user!.name, req.user!.picture);
       await updateAccountRoleDb(uid, role);
@@ -785,11 +861,12 @@ async function startServer() {
       const safeVoiceDuration = safeVoiceAudio
         ? Math.max(1, Math.min(180, Math.round(Number(voiceDurationSec || 3))))
         : null;
+      const fallbackSenderName = req.user!.name || 'Thành viên gia đình';
       const cleanCaption =
         typeof caption === 'string' && caption.trim()
           ? caption.trim().slice(0, 600)
           : safeVoiceAudio
-            ? `Lời nhắn thoại từ ${String(senderName || 'Anh Bửu').slice(0, 80)}`
+            ? `Lời nhắn thoại từ ${String(senderName || fallbackSenderName).slice(0, 80)}`
             : '';
 
       if (!cleanCaption) {
@@ -798,8 +875,8 @@ async function startServer() {
       const row = await insertLocketPostDb(req.user!.uid, {
         imageUrl: String(imageUrl || ''),
         caption: cleanCaption,
-        senderName: String(senderName || 'Anh Bửu').slice(0, 80),
-        senderRelation: String(senderRelation || 'Con trai').slice(0, 80),
+        senderName: String(senderName || fallbackSenderName).slice(0, 80),
+        senderRelation: String(senderRelation || 'Gia đình').slice(0, 80),
         senderAvatar: String(senderAvatar || ''),
         createdAtLabel: String(createdAtLabel || 'Vừa xong').slice(0, 40),
         voiceAudioDataUrl: safeVoiceAudio,
@@ -821,7 +898,7 @@ async function startServer() {
       }
       const row = await insertLocketReplyDb(req.user!.uid, {
         locketPostId: String(locketPostId),
-        senderName: String(senderName || 'Ông Sơn').slice(0, 60),
+        senderName: String(senderName || req.user!.name || 'Người cao tuổi').slice(0, 60),
         transcript: transcript.trim().slice(0, 600),
         durationSec: Math.max(1, Math.min(120, Number(durationSec || 4))),
         createdAtLabel: String(createdAtLabel || 'Vừa xong').slice(0, 40),
@@ -844,7 +921,7 @@ async function startServer() {
         title: title.trim().slice(0, 200),
         note: note ? String(note).trim().slice(0, 240) : undefined,
         category: String(category || 'medicine'),
-        addedBy: String(addedBy || 'Anh Bửu'),
+        addedBy: String(addedBy || req.user!.name || 'Gia đình'),
       });
       res.json({ id: String(row.id) });
     } catch (error: unknown) {
@@ -912,10 +989,10 @@ async function startServer() {
       );
 
       const row = await insertShiftDb(req.user!.uid, {
-        elderName: String(body.elderName || 'Ông Mai Thái Sơn').slice(0, 80),
-        elderAge: Number(body.elderAge || 74),
-        district: String(body.district || 'Quận 3, TP.HCM').slice(0, 80),
-        address: String(body.address || '142/8 Võ Văn Tần, P.6, Quận 3').slice(0, 180),
+        elderName: String(body.elderName || 'Người thân trong gia đình').slice(0, 80),
+        elderAge: Number(body.elderAge || 72),
+        district: String(body.district || 'TP.HCM').slice(0, 80),
+        address: String(body.address || 'Địa chỉ gia đình').slice(0, 180),
         dateLabel: String(body.dateLabel || 'Ngày mai').slice(0, 40),
         timeRange: String(body.timeRange || '15:00 - 17:00').slice(0, 40),
         compensation: pricing.companionPayoutPerSession,

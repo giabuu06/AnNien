@@ -29,20 +29,9 @@ import {
 import {
   calculateSessionPricing,
   getCompanionTierEvaluation,
-  INITIAL_LOCKET_POSTS,
-  INITIAL_PAYMENTS,
-  INITIAL_PAYOUTS,
-  INITIAL_PEER_FRIENDS,
-  INITIAL_PEER_MESSAGES,
-  INITIAL_PEER_SUGGESTIONS,
-  INITIAL_REMINDERS,
-  INITIAL_REPORTS,
-  INITIAL_SAFETY_REPORTS,
-  INITIAL_SHIFTS,
   normalizeSessionDuration,
   PRICING_CONFIG,
   VERIFIED_PEER_QR_DIRECTORY,
-  VOLUNTEER_BASE_COMPLETED_EARNINGS,
 } from '../data/initialData.ts';
 
 const inFlightUserSync = new Map<string, Promise<typeof users.$inferSelect>>();
@@ -71,25 +60,73 @@ export async function getOrCreateUser(
   const syncPromise = (async () => {
     try {
       return await withDbRetry(async () => {
+        const cleanGoogleName =
+          typeof displayName === 'string' && displayName.trim().length > 0
+            ? displayName.trim().slice(0, 80)
+            : safeEmail.includes('@')
+              ? safeEmail.split('@')[0].slice(0, 80)
+              : null;
+        const cleanGooglePhoto =
+          typeof photoUrl === 'string' && photoUrl.trim().length > 0
+            ? photoUrl.trim()
+            : null;
+
+        const existingRows = await db
+          .select()
+          .from(users)
+          .where(eq(users.uid, safeUid))
+          .limit(1);
+
+        if (existingRows.length > 0) {
+          const existing = existingRows[0];
+          const nextEmail = safeEmail || existing.email;
+          const nextName =
+            existing.displayName && existing.displayName.trim().length > 0
+              ? existing.displayName
+              : cleanGoogleName;
+          // Preserve custom avatar (including empty string '' if user explicitly chose initials)
+          const nextPhoto =
+            existing.photoUrl !== null && existing.photoUrl !== undefined
+              ? existing.photoUrl
+              : cleanGooglePhoto;
+
+          if (
+            nextEmail !== existing.email ||
+            nextName !== existing.displayName ||
+            nextPhoto !== existing.photoUrl
+          ) {
+            const updated = await db
+              .update(users)
+              .set({
+                email: nextEmail,
+                displayName: nextName,
+                photoUrl: nextPhoto,
+              })
+              .where(eq(users.uid, safeUid))
+              .returning();
+            return updated[0] ?? existing;
+          }
+          return existing;
+        }
+
         const result = await db
           .insert(users)
           .values({
             uid: safeUid,
             email: safeEmail,
-            displayName: displayName ?? null,
-            photoUrl: photoUrl ?? null,
+            displayName: cleanGoogleName,
+            photoUrl: cleanGooglePhoto,
           })
-          .onConflictDoUpdate({
-            target: users.uid,
-            set: {
-              email: safeEmail,
-              displayName: displayName ?? null,
-              photoUrl: photoUrl ?? null,
-            },
-          })
+          .onConflictDoNothing({ target: users.uid })
           .returning();
 
-        return result[0];
+        if (result[0]) return result[0];
+        const fallback = await db
+          .select()
+          .from(users)
+          .where(eq(users.uid, safeUid))
+          .limit(1);
+        return fallback[0];
       });
     } catch (error) {
       const cause =
@@ -139,134 +176,17 @@ async function seedInitialDataForUser(uid: string) {
 }
 
 async function seedInitialDataForUserInner(uid: string) {
-
+  // Independent real accounts always start completely clean with 0 hours and empty lists
   await db
     .insert(userStates)
     .values({
       userUid: uid,
-      volunteerHours: 46,
+      volunteerHours: 0,
       weeklyFreeHoursUsed: 0,
       weeklyCommunityHours: 0,
       emergencyActive: false,
     })
     .onConflictDoNothing();
-
-  await db.insert(locketPosts).values(
-    INITIAL_LOCKET_POSTS.map((p) => ({
-      userUid: uid,
-      imageUrl: p.imageUrl,
-      caption: p.caption,
-      senderName: p.senderName,
-      senderRelation: p.senderRelation,
-      senderAvatar: p.senderAvatar,
-      createdAtLabel: p.createdAt,
-    }))
-  );
-
-  await db.insert(reminders).values(
-    INITIAL_REMINDERS.map((r) => ({
-      userUid: uid,
-      time: r.time,
-      title: r.title,
-      note: r.note ?? null,
-      category: r.category,
-      completed: r.completed,
-      completedAt: r.completedAt ?? null,
-      addedBy: r.addedBy,
-    }))
-  );
-
-  await db.insert(companionShifts).values(
-    INITIAL_SHIFTS.map((s) => ({
-      userUid: uid,
-      elderName: s.elderName,
-      elderAge: s.elderAge,
-      district: s.district,
-      address: s.address,
-      dateLabel: s.dateLabel,
-      timeRange: s.timeRange,
-      compensation: s.compensation,
-      activitiesJson: JSON.stringify(s.activities),
-      notes: s.notes,
-      companionId: s.companionId,
-      status: s.status,
-      shiftType: s.shiftType ?? 'paid',
-      isFreeWeeklyQuota: Boolean(s.isFreeWeeklyQuota),
-      checkedInAt: s.checkedInAt ?? null,
-      checkedOutAt: s.checkedOutAt ?? null,
-      durationHours: s.durationHours,
-      packageName: s.packageName ?? null,
-      insuranceFee: s.insuranceFee ?? PRICING_CONFIG.miniInsuranceFeePerSession,
-      familyTotalPaid: s.familyTotalPaid ?? PRICING_CONFIG.familyTotalPerSession,
-      platformCommission:
-        s.platformCommission ?? PRICING_CONFIG.platformCommissionPerSession,
-      familyPolicyAccepted: s.familyPolicyAccepted ?? true,
-      volunteerPolicyAccepted: s.volunteerPolicyAccepted ?? false,
-      paymentStatus: s.paymentStatus ?? 'verified',
-      paymentCode: s.paymentCode ?? null,
-    }))
-  );
-
-  await db.insert(paymentTransactions).values(
-    INITIAL_PAYMENTS.map((p) => ({
-      userUid: uid,
-      paymentCode: p.paymentCode,
-      shiftId: p.shiftId ?? null,
-      elderName: p.elderName,
-      companionId: p.companionId,
-      companionName: p.companionName,
-      packageName: p.packageName,
-      paymentMode: p.paymentMode,
-      sessionsCount: p.sessionsCount,
-      serviceAmount: p.serviceAmount,
-      insuranceAmount: p.insuranceAmount,
-      platformCommission: p.platformCommission,
-      companionPayout: p.companionPayout,
-      totalAmount: p.totalAmount,
-      method: p.method,
-      status: p.status,
-      createdAtLabel: p.createdAt,
-      verifiedAtLabel: p.verifiedAt ?? null,
-    }))
-  );
-
-  await db.insert(payoutRequests).values(
-    INITIAL_PAYOUTS.map((po) => ({
-      userUid: uid,
-      companionId: po.companionId,
-      companionName: po.companionName,
-      bankName: po.bankName,
-      accountNumber: po.accountNumber,
-      accountHolder: po.accountHolder,
-      amount: po.amount,
-      status: po.status,
-      referenceCode: po.referenceCode ?? null,
-      note: po.note ?? null,
-      createdAtLabel: po.createdAt,
-      processedAtLabel: po.processedAt ?? null,
-    }))
-  );
-
-  await db.insert(shiftReports).values(
-    INITIAL_REPORTS.map((r) => ({
-      userUid: uid,
-      shiftId: r.shiftId,
-      companionName: r.companionName,
-      companionAvatar: r.companionAvatar,
-      elderName: r.elderName,
-      mood: r.mood,
-      completedActivitiesJson: JSON.stringify(r.completedActivities),
-      note: r.note,
-      submittedAt: r.submittedAt,
-      durationHours: r.durationHours,
-      familyRating: r.familyRating ?? null,
-      familyThankYou: r.familyThankYou ?? null,
-      familyRatingReason: r.familyRatingReason ?? null,
-      ratingShieldStatus: r.ratingShieldStatus ?? 'normal',
-      originalFamilyRating: r.originalFamilyRating ?? r.familyRating ?? null,
-      preferredRebook: Boolean(r.preferredRebook),
-    }))
-  );
 }
 
 export async function getFullUserState(uid: string) {
@@ -284,6 +204,7 @@ export async function getFullUserState(uid: string) {
       disputeRows,
       chatRows,
       stateRows,
+      userRows,
     ] = await Promise.all([
       db
         .select()
@@ -327,9 +248,11 @@ export async function getFullUserState(uid: string) {
         .where(eq(chatMessages.userUid, uid))
         .orderBy(chatMessages.id),
       db.select().from(userStates).where(eq(userStates.userUid, uid)),
+      db.select().from(users).where(eq(users.uid, uid)).limit(1),
     ]);
 
     const stateRow = stateRows[0];
+    const userRow = userRows[0];
     const repliesByPost = new Map<
       string,
       Array<{
@@ -521,7 +444,12 @@ export async function getFullUserState(uid: string) {
           : undefined,
       })),
       accountRole: stateRow?.accountRole ?? null,
-      volunteerHours: stateRow?.volunteerHours ?? 46,
+      userProfile: {
+        displayName: userRow?.displayName ?? null,
+        photoUrl: userRow?.photoUrl ?? null,
+        email: userRow?.email ?? null,
+      },
+      volunteerHours: stateRow?.volunteerHours ?? 0,
       weeklyFreeHoursUsed: stateRow?.weeklyFreeHoursUsed ?? 0,
       weeklyCommunityHours: stateRow?.weeklyCommunityHours ?? 0,
       preferredCompanionId: stateRow?.preferredCompanionId ?? null,
@@ -900,8 +828,7 @@ export async function getVolunteerWalletSummaryDb(uid: string) {
       .filter((p) => p.status === 'paid')
       .reduce((sum, p) => sum + p.amount, 0);
 
-    const totalLifetimeEarned =
-      VOLUNTEER_BASE_COMPLETED_EARNINGS + completedShiftEarnings;
+    const totalLifetimeEarned = completedShiftEarnings;
 
     const availableBalance = Math.max(
       0,
@@ -954,12 +881,12 @@ export async function getVolunteerTierMetricsDb(
         .from(shiftReports)
         .where(eq(shiftReports.userUid, uid)),
     ]);
-    const totalHours = stateRows[0]?.volunteerHours ?? 46;
-    const effectiveRating = calculateEffectiveCtvRating(reportRows);
+    const totalHours = stateRows[0]?.volunteerHours ?? 0;
+    const effectiveRating = calculateEffectiveCtvRating(reportRows, 0, 0);
     return evaluateCtvTier(totalHours, effectiveRating);
   } catch (error) {
     console.error('Database error in getVolunteerTierMetricsDb:', error);
-    return evaluateCtvTier(46, 4.75);
+    return evaluateCtvTier(0, 0);
   }
 }
 
@@ -1160,7 +1087,7 @@ export async function saveReportReviewDb(
         .insert(userStates)
         .values({
           userUid: uid,
-          volunteerHours: 46,
+          volunteerHours: 0,
           emergencyActive: false,
           preferredCompanionId: payload.preferredCompanionId,
         })
@@ -1184,7 +1111,7 @@ export async function saveWeeklySummaryDb(uid: string, summaryObj: unknown) {
       .insert(userStates)
       .values({
         userUid: uid,
-        volunteerHours: 46,
+        volunteerHours: 0,
         emergencyActive: false,
         weeklySummaryJson: JSON.stringify(summaryObj),
       })
@@ -1206,7 +1133,7 @@ export async function saveSleepDataDb(uid: string, sleepObj: unknown) {
       .insert(userStates)
       .values({
         userUid: uid,
-        volunteerHours: 46,
+        volunteerHours: 0,
         emergencyActive: false,
         sleepDataJson: JSON.stringify(sleepObj),
       })
@@ -1234,7 +1161,7 @@ export async function updateEmergencyDb(
       .insert(userStates)
       .values({
         userUid: uid,
-        volunteerHours: 46,
+        volunteerHours: 0,
         emergencyActive: active,
         emergencyTriggeredAt: triggeredAt ?? null,
         emergencyTriggeredBy: triggeredBy ?? null,
@@ -1338,7 +1265,12 @@ export async function resetUserDataDb(uid: string) {
       db.delete(paymentTransactions).where(eq(paymentTransactions.userUid, uid)),
       db.delete(payoutRequests).where(eq(payoutRequests.userUid, uid)),
       db.delete(shiftReports).where(eq(shiftReports.userUid, uid)),
+      db.delete(ratingDisputes).where(eq(ratingDisputes.userUid, uid)),
       db.delete(chatMessages).where(eq(chatMessages.userUid, uid)),
+      db.delete(peerMessages).where(eq(peerMessages.userUid, uid)),
+      db.delete(peerFriends).where(eq(peerFriends.userUid, uid)),
+      db.delete(peerSuggestions).where(eq(peerSuggestions.userUid, uid)),
+      db.delete(safetyReports).where(eq(safetyReports.userUid, uid)),
       db.delete(userStates).where(eq(userStates.userUid, uid)),
     ]);
     await seedInitialDataForUser(uid);
@@ -1350,7 +1282,7 @@ export async function resetUserDataDb(uid: string) {
     }
   } catch (error) {
     console.error('Database error in resetUserDataDb:', error);
-    throw new Error('Không thể đặt lại dữ liệu mẫu.', { cause: error });
+    throw new Error('Không thể xóa dữ liệu tài khoản về trạng thái trống.', { cause: error });
   }
 }
 
@@ -1392,6 +1324,45 @@ export async function updateUserPhoneDb(
   } catch (error) {
     console.error('Database error in updateUserPhoneDb:', error);
     throw new Error('Không thể lưu số điện thoại vào tài khoản.', { cause: error });
+  }
+}
+
+export async function updateUserProfileDb(
+  uid: string,
+  patch: {
+    displayName?: string | null;
+    photoUrl?: string | null;
+  }
+): Promise<{
+  ok: boolean;
+  profile: { displayName: string | null; photoUrl: string | null; email: string | null };
+}> {
+  try {
+    const updateSet: { displayName?: string | null; photoUrl?: string | null } = {};
+    if (patch.displayName !== undefined) {
+      updateSet.displayName = patch.displayName;
+    }
+    if (patch.photoUrl !== undefined) {
+      updateSet.photoUrl = patch.photoUrl;
+    }
+
+    if (Object.keys(updateSet).length > 0) {
+      await db.update(users).set(updateSet).where(eq(users.uid, uid));
+    }
+
+    const rows = await db.select().from(users).where(eq(users.uid, uid)).limit(1);
+    const row = rows[0];
+    return {
+      ok: true,
+      profile: {
+        displayName: row?.displayName ?? null,
+        photoUrl: row?.photoUrl ?? null,
+        email: row?.email ?? null,
+      },
+    };
+  } catch (error) {
+    console.error('Database error in updateUserProfileDb:', error);
+    throw new Error('Không thể cập nhật hồ sơ cá nhân.', { cause: error });
   }
 }
 
@@ -2047,7 +2018,7 @@ export async function getSafePeerOverviewDb(uid: string) {
         .where(eq(users.uid, uid));
     }
 
-    let [friendRows, messageRows, suggestionRows, reportRows] = await Promise.all([
+    const [friendRows, messageRows, suggestionRows, reportRows] = await Promise.all([
       db
         .select()
         .from(peerFriends)
@@ -2069,113 +2040,6 @@ export async function getSafePeerOverviewDb(uid: string) {
         .where(eq(safetyReports.userUid, uid))
         .orderBy(desc(safetyReports.id)),
     ]);
-
-    // Auto-seed initial safe peer data for fresh accounts so Senior, Family & Admin views work immediately
-    if (
-      friendRows.length === 0 &&
-      suggestionRows.length === 0 &&
-      reportRows.length === 0
-    ) {
-      const insertedFriends = await db
-        .insert(peerFriends)
-        .values(
-          INITIAL_PEER_FRIENDS.map((pf) => ({
-            userUid: uid,
-            peerId: pf.peerId,
-            peerName: pf.name,
-            peerAge: pf.age,
-            peerArea: pf.area,
-            peerHobbiesJson: JSON.stringify(pf.hobbies),
-            connectionSource: pf.connectionSource,
-            suggestedByName: pf.suggestedByName ?? null,
-            familyReviewStatus: pf.familyReviewStatus,
-            verificationStatus: pf.verificationStatus,
-            lastGreetingText: pf.lastGreetingText ?? null,
-            lastGreetingAt: pf.lastGreetingAt ?? null,
-            connectedAtLabel: pf.connectedAtLabel,
-          }))
-        )
-        .returning();
-
-      const idMap = new Map<string, string>();
-      INITIAL_PEER_FRIENDS.forEach((pf, idx) => {
-        if (insertedFriends[idx]) {
-          idMap.set(pf.id, String(insertedFriends[idx].id));
-        }
-      });
-
-      if (INITIAL_PEER_MESSAGES.length > 0) {
-        await db.insert(peerMessages).values(
-          INITIAL_PEER_MESSAGES.map((pm) => ({
-            userUid: uid,
-            peerFriendId: idMap.get(pm.peerFriendId) ?? pm.peerFriendId,
-            senderType: pm.senderType,
-            senderName: pm.senderName,
-            textContent: pm.textContent,
-            isVoice: pm.isVoice,
-            voiceDurationSec: pm.voiceDurationSec,
-            createdAtLabel: pm.createdAtLabel,
-          }))
-        );
-      }
-
-      if (INITIAL_PEER_SUGGESTIONS.length > 0) {
-        await db.insert(peerSuggestions).values(
-          INITIAL_PEER_SUGGESTIONS.map((ps) => ({
-            userUid: uid,
-            peerId: ps.peerId,
-            peerName: ps.name,
-            peerAge: ps.age,
-            peerArea: ps.area,
-            peerHobbiesJson: JSON.stringify(ps.hobbies),
-            suggestedByName: ps.suggestedByName,
-            note: ps.note,
-            status: ps.status,
-            createdAtLabel: ps.createdAtLabel,
-          }))
-        );
-      }
-
-      if (INITIAL_SAFETY_REPORTS.length > 0) {
-        await db.insert(safetyReports).values(
-          INITIAL_SAFETY_REPORTS.map((sr) => ({
-            userUid: uid,
-            targetPeerId: sr.targetPeerId,
-            targetName: sr.targetName,
-            targetArea: sr.targetArea,
-            reportedByRole: sr.reportedByRole,
-            reportedByName: sr.reportedByName,
-            reason: sr.reason,
-            details: sr.details,
-            status: sr.status,
-            createdAtLabel: sr.createdAtLabel,
-          }))
-        );
-      }
-
-      [friendRows, messageRows, suggestionRows, reportRows] = await Promise.all([
-        db
-          .select()
-          .from(peerFriends)
-          .where(eq(peerFriends.userUid, uid))
-          .orderBy(desc(peerFriends.id)),
-        db
-          .select()
-          .from(peerMessages)
-          .where(eq(peerMessages.userUid, uid))
-          .orderBy(peerMessages.id),
-        db
-          .select()
-          .from(peerSuggestions)
-          .where(eq(peerSuggestions.userUid, uid))
-          .orderBy(desc(peerSuggestions.id)),
-        db
-          .select()
-          .from(safetyReports)
-          .where(eq(safetyReports.userUid, uid))
-          .orderBy(desc(safetyReports.id)),
-      ]);
-    }
 
     return {
       privacy: {

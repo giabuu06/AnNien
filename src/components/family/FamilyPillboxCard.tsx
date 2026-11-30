@@ -123,19 +123,18 @@ export const FamilyPillboxCard: React.FC<FamilyPillboxCardProps> = ({
     <>
       <section className="card-elevated rounded-2xl p-4 space-y-3.5">
         <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#FFF0E8] text-[#C84B1B] flex items-center justify-center shrink-0">
-              <Pill className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-base font-extrabold text-[#231F1C] leading-tight truncate">
-                Hộp thuốc 4 buổi của Ông
-              </h2>
-              <p className="text-[11px] text-[#615A52] tabular-nums">
-                Đã uống <strong className="text-[#2E7D32]">{takenCount}/4 buổi</strong> ·{' '}
-                {totalPills} loại thuốc · Đồng bộ trực tiếp
-              </p>
-            </div>
+          <div className="min-w-0">
+            <p className="text-[10.5px] font-bold uppercase tracking-[0.07em] text-[#8B7355] flex items-center gap-1.5">
+              <Pill className="w-3.5 h-3.5 text-[#B85A32] stroke-[1.8]" />
+              <span>Hộp thuốc 4 buổi</span>
+            </p>
+            <h2 className="font-serif-editorial text-[17px] font-bold text-[#1F1C19] leading-tight truncate mt-0.5">
+              Đơn thuốc của Ông Sơn
+            </h2>
+            <p className="text-[11px] text-[#5A534B] tabular-nums mt-0.5">
+              Đã uống <strong className="text-[#3D6B59]">{takenCount}/4 buổi</strong> ·{' '}
+              {totalPills} loại thuốc · Đồng bộ trực tiếp
+            </p>
           </div>
 
           <button
@@ -144,9 +143,9 @@ export const FamilyPillboxCard: React.FC<FamilyPillboxCardProps> = ({
               resetForm();
               setEditorOpen(true);
             }}
-            className="min-h-[36px] px-3 rounded-xl bg-[#FFF0E8] hover:bg-[#FFE3D3] text-[#C84B1B] text-xs font-extrabold flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
+            className="min-h-[36px] px-3 rounded-xl bg-[#F8F5EE] hover:bg-[#EFE9DF] border border-[#E5DDD0] text-[#1F1C19] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
           >
-            <Edit3 className="w-3.5 h-3.5 shrink-0" />
+            <Edit3 className="w-3.5 h-3.5 text-[#B85A32] stroke-[1.8] shrink-0" />
             <span>Thêm / Sửa</span>
           </button>
         </div>
@@ -167,30 +166,30 @@ export const FamilyPillboxCard: React.FC<FamilyPillboxCardProps> = ({
                 }}
                 className={`rounded-xl p-2.5 border text-left space-y-1 transition-colors ${
                   slot.taken
-                    ? 'bg-[#F3FAF4] border-[#CBE4CD]'
-                    : 'bg-[#FAF8F4] border-[#EAE1D5] hover:border-[#D9CBB7]'
+                    ? 'bg-[#EEF4F1] border-[#C9DDD3]'
+                    : 'bg-[#F8F5EE] border-[#E5DDD0] hover:border-[#CFC3B0]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
                   <Icon
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      slot.taken ? 'text-[#2E7D32]' : 'text-[#E26B3B]'
+                    className={`w-3.5 h-3.5 stroke-[1.8] shrink-0 ${
+                      slot.taken ? 'text-[#3D6B59]' : 'text-[#B85A32]'
                     }`}
                   />
                   {slot.taken ? (
-                    <span className="w-4 h-4 rounded-full bg-[#2E7D32] text-white flex items-center justify-center">
-                      <Check className="w-2.5 h-2.5 stroke-[3.5]" />
+                    <span className="w-4 h-4 rounded-full bg-[#3D6B59] text-white flex items-center justify-center">
+                      <Check className="w-2.5 h-2.5 stroke-[3]" />
                     </span>
                   ) : (
-                    <Clock className="w-3.5 h-3.5 text-[#A19688]" />
+                    <Clock className="w-3.5 h-3.5 text-[#9C9286]" />
                   )}
                 </div>
-                <p className="text-xs font-extrabold text-[#231F1C] leading-none">
+                <p className="text-xs font-bold text-[#1F1C19] leading-none">
                   {meta.short}
                 </p>
                 <p
-                  className={`text-[10.5px] font-bold leading-tight ${
-                    slot.taken ? 'text-[#2E7D32]' : 'text-[#7A6F63]'
+                  className={`text-[10.5px] font-semibold leading-tight ${
+                    slot.taken ? 'text-[#3D6B59]' : 'text-[#6B6257]'
                   }`}
                 >
                   {slot.taken ? `Xong ${slot.takenAt ?? slot.time}` : slot.time}
@@ -208,28 +207,28 @@ export const FamilyPillboxCard: React.FC<FamilyPillboxCardProps> = ({
           const nextPending = slots.find((s) => !s.taken && s.pills.length > 0);
           if (!nextPending) {
             return (
-              <p className="text-xs font-bold text-[#2E7D32] bg-[#F3FAF4] border border-[#DCECDC] rounded-xl px-3 py-2">
-                Ông Mai Thái Sơn đã hoàn thành đủ cả 4 buổi uống thuốc hôm nay!
+              <p className="text-xs font-semibold text-[#3D6B59] bg-[#EEF4F1] border border-[#C9DDD3] rounded-xl px-3 py-2">
+                Ông Mai Thái Sơn đã hoàn thành đủ cả 4 buổi uống thuốc hôm nay.
               </p>
             );
           }
           return (
-            <div className="rounded-xl bg-[#FAF8F4] border border-[#ECE4D8] p-3 space-y-2">
+            <div className="rounded-xl bg-[#F8F5EE] border border-[#E5DDD0] p-3 space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-extrabold text-[#231F1C]">
+                <span className="font-bold text-[#1F1C19]">
                   Kế tiếp: {nextPending.label} ({nextPending.time})
                 </span>
-                <span className="font-bold text-[#E26B3B]">Đang chờ Ông uống</span>
+                <span className="font-semibold text-[#B85A32]">Đang chờ Ông uống</span>
               </div>
               <div className="space-y-1.5">
                 {nextPending.pills.map((pill) => (
                   <div key={pill.id} className="flex items-center gap-2.5">
                     <PillVisual shape={pill.shape} color={pill.color} size="sm" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-[#231F1C] truncate">
+                      <p className="text-xs font-bold text-[#1F1C19] truncate">
                         {pill.name}
                       </p>
-                      <p className="text-[11px] text-[#615A52] truncate">
+                      <p className="text-[11px] text-[#5A534B] truncate">
                         {describePillAppearance(pill.dosage, pill.shape, pill.color)} ·{' '}
                         {pill.timingNote}
                       </p>
@@ -252,7 +251,7 @@ export const FamilyPillboxCard: React.FC<FamilyPillboxCardProps> = ({
         ariaLabel="Quản lý đơn thuốc 4 buổi cho Ông"
         zIndexClass="z-40"
         backdropClass="bg-black/50 backdrop-blur-xs"
-        sheetClassName="w-full max-h-[90%] overflow-y-auto no-scrollbar bg-[#FAF9F6] text-[#231F1C] rounded-t-3xl p-5 space-y-4 shadow-2xl border-t border-[#E6DDD0]"
+        sheetClassName="w-full max-h-[90%] overflow-y-auto no-scrollbar bg-[#F6F2EA] text-[#1F1C19] rounded-t-3xl p-5 space-y-4 shadow-2xl border-t border-[#E5DDD0]"
       >
         <div className="w-10 h-1.5 bg-[#D4CBBF] rounded-full mx-auto" />
 

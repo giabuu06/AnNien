@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { User } from 'lucide-react';
+import { resolveRealPhoto } from '../assets/realPhotos';
 
 interface SafeImageProps {
   src: string;
@@ -41,9 +42,14 @@ export const SafeImage: React.FC<SafeImageProps> = ({
   className = '',
   fallbackLabel,
 }) => {
+  const resolvedSrc = resolveRealPhoto(src, fallbackLabel || alt);
   const [failed, setFailed] = useState(false);
 
-  if (failed || !src) {
+  useEffect(() => {
+    setFailed(false);
+  }, [resolvedSrc]);
+
+  if (failed || !resolvedSrc) {
     const label = fallbackLabel || alt;
     const initials = getInitials(label);
     const toneClass = getToneClass(label || 'An Niên');
@@ -67,7 +73,7 @@ export const SafeImage: React.FC<SafeImageProps> = ({
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}

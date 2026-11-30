@@ -32,7 +32,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAnNhien } from '../../context/AnNhienContext';
-import { PRICING_CONFIG } from '../../data/initialData';
+import { ASSETS, PRICING_CONFIG } from '../../data/initialData';
 import { CTV_TIERS } from '../../lib/ctvTiers';
 import { ElderMood } from '../../types/annhien';
 import { SafeImage } from '../SafeImage';
@@ -437,11 +437,17 @@ export const VolunteerView: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#FAF9F6] text-[#231F1C] relative">
-      {/* Top App Bar */}
-      <header className="px-4 py-3.5 bg-white/95 backdrop-blur-sm border-b border-[#E7DFD3] flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-full overflow-hidden border border-[#E6DDD0] shadow-2xs shrink-0">
+    <div className="flex flex-col h-full bg-[#F6F2EA] text-[#1F1C19] relative">
+      {/* Baoyu Editorial Top App Bar */}
+      <header className="px-4 py-3.5 bg-[#FFFDFA]/95 backdrop-blur-sm border-b border-[#E5DDD0] flex items-center justify-between gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={() => setAccountSheetOpen(true)}
+          aria-label="Mở hồ sơ và đổi ảnh đại diện"
+          title="Chạm để chỉnh sửa ảnh đại diện & tên"
+          className="flex items-center gap-2.5 min-w-0 text-left rounded-xl hover:bg-[#F5EFE5] pr-2 py-0.5 transition-colors"
+        >
+          <div className="w-9 h-9 rounded-full overflow-hidden border border-[#DDD4C6] shrink-0">
             <SafeImage
               src={volunteer.avatar}
               alt={volunteer.name}
@@ -449,28 +455,28 @@ export const VolunteerView: React.FC = () => {
             />
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-extrabold text-[#231F1C] truncate">
+            <p className="font-serif-editorial text-[16px] font-bold text-[#1F1C19] leading-tight truncate">
               {volunteer.name}
             </p>
-            <p className="text-[11px] font-medium text-[#615A52] truncate">
+            <p className="text-[11px] font-medium text-[#5A534B] truncate mt-0.5 tabular-nums">
               SV ĐH KHXH&NV · {volunteer.totalHours} giờ cộng đồng
             </p>
           </div>
-        </div>
+        </button>
 
         <div className="flex items-center gap-1.5 shrink-0">
           {/* Quick Wallet Balance Entry */}
           <button
             type="button"
             onClick={() => setTab('wallet')}
-            className={`min-h-[40px] px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-extrabold tabular-nums transition-colors ${
+            className={`min-h-[40px] px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-bold tabular-nums transition-colors ${
               tab === 'wallet'
-                ? 'bg-[#231F1C] text-[#F5C689]'
-                : 'bg-[#FAF3E8] border border-[#E6D5BC] text-[#231F1C] hover:border-[#B08347]'
+                ? 'bg-[#1F1C19] text-[#D8B986]'
+                : 'bg-[#F8F5EE] border border-[#E5DDD0] text-[#1F1C19] hover:border-[#A6834B]'
             }`}
             aria-label="Mở Ví Thu Nhập"
           >
-            <Wallet className="w-3.5 h-3.5 text-[#B08347] shrink-0" />
+            <Wallet className="w-3.5 h-3.5 text-[#A6834B] stroke-[1.8] shrink-0" />
             <span>{volunteerWallet.availableBalance.toLocaleString('vi-VN')}đ</span>
           </button>
 
@@ -479,14 +485,14 @@ export const VolunteerView: React.FC = () => {
             type="button"
             onClick={() => setShowSafetyPanel(true)}
             title="Báo động an toàn ẩn"
-            className={`min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center transition-colors shrink-0 ${
+            className={`min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center transition-colors shrink-0 border ${
               emergency.active && emergency.triggeredBy === 'volunteer'
-                ? 'bg-[#D32F2F] text-white'
-                : 'bg-[#F3EFE8] text-[#7D756B] hover:text-[#D32F2F]'
+                ? 'bg-[#B92B27] border-[#B92B27] text-white'
+                : 'bg-[#F8F5EE] border-[#E5DDD0] text-[#5A534B] hover:text-[#B92B27]'
             }`}
             aria-label="Mở bảng hỗ trợ an toàn ẩn"
           >
-            <ShieldAlert className="w-5 h-5" />
+            <ShieldAlert className="w-4.5 h-4.5 stroke-[1.8]" />
           </button>
 
           {/* Account & Settings */}
@@ -495,9 +501,9 @@ export const VolunteerView: React.FC = () => {
             onClick={() => setAccountSheetOpen(true)}
             title="Tài khoản & Cài đặt"
             aria-label="Mở Tài khoản và Cài đặt"
-            className="min-w-[40px] min-h-[40px] rounded-xl bg-[#F3EFE8] hover:bg-[#EAE3D7] text-[#5C5349] flex items-center justify-center transition-colors shrink-0"
+            className="min-w-[40px] min-h-[40px] rounded-xl bg-[#F8F5EE] hover:bg-[#EFE9DF] border border-[#E5DDD0] text-[#5A534B] flex items-center justify-center transition-colors shrink-0"
           >
-            <Settings className="w-4.5 h-4.5" />
+            <Settings className="w-4 h-4 stroke-[1.8]" />
           </button>
         </div>
       </header>
@@ -507,16 +513,16 @@ export const VolunteerView: React.FC = () => {
         ref={scrollRef}
         className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar px-4 py-4 pb-28 space-y-4"
       >
-        {/* Contextual 1-Tap Priority Strip for CTV (only shown when live shift or rating action needs attention) */}
+        {/* Contextual 1-Tap Priority Strip for CTV */}
         {liveCheckedInShift && tab !== 'active' ? (
-          <section className="rounded-2xl bg-[#F4FAF4] border border-[#CBE4CD] p-3 flex items-center justify-between gap-2.5">
+          <section className="rounded-2xl bg-[#EEF4F1] border border-[#C9DDD3] p-3 flex items-center justify-between gap-2.5">
             <div className="flex items-start gap-2 min-w-0">
-              <ClipboardCheck className="w-4 h-4 text-[#2E7D32] shrink-0 mt-0.5" />
+              <ClipboardCheck className="w-4 h-4 text-[#3D6B59] stroke-[1.8] shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#1F4E23] truncate">
+                <p className="text-xs font-bold text-[#284E3F] truncate">
                   Đang trong ca cùng {liveCheckedInShift.elderName}
                 </p>
-                <p className="text-[11px] text-[#3F5F42] tabular-nums mt-0.5">
+                <p className="text-[11px] text-[#495C53] tabular-nums mt-0.5">
                   Thời lượng: {formatTimer(elapsedSeconds)} · Nhớ Check-out & gửi báo cáo
                 </p>
               </div>
@@ -527,20 +533,20 @@ export const VolunteerView: React.FC = () => {
                 setActiveShiftId(liveCheckedInShift.id);
                 setTab('active');
               }}
-              className="min-h-[38px] px-3 rounded-xl bg-[#2E7D32] hover:bg-[#256628] text-white text-[11px] font-extrabold whitespace-nowrap shrink-0 transition-colors"
+              className="min-h-[38px] px-3 rounded-xl bg-[#3D6B59] hover:bg-[#2F5747] text-white text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors"
             >
               Vào ca
             </button>
           </section>
         ) : ctvRecheckPendingCount > 0 ? (
-          <section className="rounded-2xl bg-[#FFFBF2] border border-[#E7C896] p-3 flex items-center justify-between gap-2.5">
+          <section className="rounded-2xl bg-[#F7F1E5] border border-[#E2CFA8] p-3 flex items-center justify-between gap-2.5">
             <div className="flex items-start gap-2 min-w-0">
-              <Scale className="w-4 h-4 text-[#B06C16] shrink-0 mt-0.5" />
+              <Scale className="w-4 h-4 text-[#8C6830] stroke-[1.8] shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#9A580D]">
+                <p className="text-xs font-bold text-[#6E5020]">
                   Admin mời CTV xác nhận đối chiếu 2 chiều
                 </p>
-                <p className="text-[11px] text-[#6B5A47] leading-snug mt-0.5 tabular-nums">
+                <p className="text-[11px] text-[#5A534B] leading-snug mt-0.5 tabular-nums">
                   {ctvRecheckPendingCount} đánh giá đang chờ bạn gửi phản hồi cuối.
                 </p>
               </div>
@@ -548,22 +554,22 @@ export const VolunteerView: React.FC = () => {
             <button
               type="button"
               onClick={jumpToReviewsSection}
-              className="min-h-[38px] px-3 rounded-xl bg-[#B06C16] hover:bg-[#93580E] text-white text-[11px] font-extrabold whitespace-nowrap shrink-0 transition-colors"
+              className="min-h-[38px] px-3 rounded-xl bg-[#A6834B] hover:bg-[#8C6830] text-white text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors"
             >
               Phản hồi
             </button>
           </section>
         ) : profileReviewAlertCount > 0 && tab !== 'profile' ? (
-          <section className="rounded-2xl bg-[#FFF6EC] border border-[#F0CFAF] p-3 flex items-center justify-between gap-2.5">
+          <section className="rounded-2xl bg-[#FFFDFA] border border-[#E5DDD0] p-3 flex items-center justify-between gap-2.5">
             <div className="flex items-start gap-2 min-w-0">
-              <ShieldCheck className="w-4 h-4 text-[#C84B1B] shrink-0 mt-0.5" />
+              <ShieldCheck className="w-4 h-4 text-[#B85A32] stroke-[1.8] shrink-0 mt-0.5" />
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#9A3412]">
+                <p className="text-xs font-bold text-[#1F1C19]">
                   {waitingAdminVerifyCount > 0
                     ? `Đang chờ Admin xác minh (${waitingAdminVerifyCount} đánh giá)`
                     : 'Có đánh giá thấp cần kiểm tra & bảo vệ uy tín'}
                 </p>
-                <p className="text-[11px] text-[#6B5A47] leading-snug mt-0.5">
+                <p className="text-[11px] text-[#5A534B] leading-snug mt-0.5">
                   Theo dõi tiến độ hoặc bổ sung bằng chứng trực tiếp tại thẻ đánh giá.
                 </p>
               </div>
@@ -571,7 +577,7 @@ export const VolunteerView: React.FC = () => {
             <button
               type="button"
               onClick={jumpToReviewsSection}
-              className="min-h-[38px] px-3 rounded-xl bg-[#C84B1B] hover:bg-[#A83B12] text-white text-[11px] font-extrabold whitespace-nowrap shrink-0 transition-colors"
+              className="min-h-[38px] px-3 rounded-xl bg-[#B85A32] hover:bg-[#9D4925] text-white text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors"
             >
               Xem hồ sơ
             </button>
@@ -586,13 +592,31 @@ export const VolunteerView: React.FC = () => {
         {/* TAB 1: NEARBY / RECENT SHIFTS */}
         {tab === 'shifts' && (
           <>
+            {/* Authentic Documentary Companion Walk Photograph */}
+            <figure className="relative aspect-[16/9] w-full rounded-[22px] overflow-hidden border border-[#E5DDD0]">
+              <SafeImage
+                src={ASSETS.companionWalk}
+                alt="Sinh viên An Niên dạo bộ trò chuyện cùng ông bà tại công viên"
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#1A1512]/72 via-[#1A1512]/20 to-transparent" />
+              <figcaption className="absolute inset-x-0 bottom-0 px-4 py-3 text-[#FAF6EE]">
+                <p className="font-serif-editorial text-[16px] font-bold leading-snug">
+                  Mỗi bước chân là một buổi trò chuyện ấm áp
+                </p>
+                <p className="text-[11.5px] text-[#EAE2D6] mt-0.5">
+                  Đồng hành chân thành cùng ông bà tại Quận 1 &amp; Quận 3
+                </p>
+              </figcaption>
+            </figure>
+
             <div className="flex items-center justify-between gap-2 px-0.5">
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#231F1C] truncate">
-                  Lịch ca đồng hành
+                <p className="text-[11px] font-bold uppercase tracking-[0.07em] text-[#8B7355] truncate">
+                  Nhịp đồng hành
                 </p>
-                <p className="text-[11px] text-[#615A52] truncate">
-                  Ca của bạn, ca mới gần đây & lịch sử hoàn thành
+                <p className="font-serif-editorial text-[17px] font-bold text-[#1F1C19] truncate leading-snug">
+                  Lịch ca & hành trình tuần này
                 </p>
               </div>
               <button
@@ -601,10 +625,10 @@ export const VolunteerView: React.FC = () => {
                 disabled={isScheduleLoading}
                 aria-label="Làm mới lịch ca đồng hành"
                 title="Làm mới lịch ca đồng hành"
-                className="min-h-[44px] px-3 rounded-xl bg-white hover:bg-[#FAF7F2] border border-[#E6DDD0] text-xs font-bold text-[#231F1C] flex items-center gap-1.5 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
+                className="min-h-[42px] px-3 rounded-xl bg-[#FFFDFA] hover:bg-[#EFE9DF] border border-[#E5DDD0] text-xs font-bold text-[#1F1C19] flex items-center gap-1.5 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
               >
                 <RefreshCw
-                  className={`w-3.5 h-3.5 text-[#E26B3B] shrink-0 ${
+                  className={`w-3.5 h-3.5 text-[#B85A32] stroke-[1.8] shrink-0 ${
                     isScheduleLoading ? 'animate-spin' : ''
                   }`}
                 />
@@ -631,55 +655,46 @@ export const VolunteerView: React.FC = () => {
               onJumpToReviews={handleJumpToFairRatingReviews}
             />
 
-            {/* Weekly 3h Auto-Allocated Community Progress Banner (Equal-Treatment Mode) */}
+            {/* Weekly 3h Auto-Allocated Community Progress Banner (Baoyu Editorial Hairline Card) */}
             <section
               className={`rounded-2xl p-4 space-y-2.5 border ${
                 weeklyQuota.ctvPaidShiftsUnlocked
-                  ? 'bg-[#F4FAF4] border-[#2E7D32]/30'
-                  : 'bg-[#FFF9F0] border-[#D8B67A]'
+                  ? 'bg-[#EEF4F1] border-[#C9DDD3]'
+                  : 'bg-[#FFFDFA] border-[#E5DDD0]'
               }`}
             >
               <div className="flex items-start justify-between gap-2.5">
-                <div className="flex items-start gap-2.5 min-w-0">
-                  <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+                <div className="min-w-0">
+                  <p
+                    className={`text-[10.5px] font-bold uppercase tracking-[0.07em] flex items-center gap-1.5 ${
                       weeklyQuota.ctvPaidShiftsUnlocked
-                        ? 'bg-[#2E7D32] text-white'
-                        : 'bg-[#B08347] text-white'
+                        ? 'text-[#3D6B59]'
+                        : 'text-[#A6834B]'
                     }`}
                   >
-                    <Heart className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <p
-                      className={`text-xs font-extrabold ${
-                        weeklyQuota.ctvPaidShiftsUnlocked
-                          ? 'text-[#1F4E23]'
-                          : 'text-[#6B4A1D]'
-                      }`}
-                    >
+                    <Heart className="w-3.5 h-3.5 stroke-[1.8] shrink-0" />
+                    <span>
                       {weeklyQuota.ctvPaidShiftsUnlocked
-                        ? `Đã đủ ${weeklyQuota.ctvCommunityHoursDone}/${weeklyQuota.ctvCommunityHoursTarget} giờ công ích tuần này`
-                        : `Giờ công ích tuần này: ${weeklyQuota.ctvCommunityHoursDone}/${weeklyQuota.ctvCommunityHoursTarget} giờ`}
-                    </p>
-                    <p
-                      className={`text-[11px] leading-snug mt-0.5 ${
-                        weeklyQuota.ctvPaidShiftsUnlocked
-                          ? 'text-[#3F5F42]'
-                          : 'text-[#7A5D33]'
-                      }`}
-                    >
-                      {weeklyQuota.ctvPaidShiftsUnlocked
-                        ? `Mọi giờ đồng hành tiếp theo trong tuần được tự động tổng kết thù lao ${volunteerTier.currentTier.name} (${volunteerTier.currentTier.ctvSharePct}% · ${volunteerTier.currentTier.ctvHourlyRate.toLocaleString('vi-VN')}đ/giờ) tại Ví Thu Nhập.`
-                        : `Nhận mọi ca bình thường để đối đãi công bằng với mọi Người cao tuổi. ${weeklyQuota.ctvCommunityHoursTarget} giờ đầu tuần tự động tính công ích (CTXH), từ giờ thứ ${weeklyQuota.ctvCommunityHoursTarget + 1} tự động tính lương ${volunteerTier.currentTier.name} (${volunteerTier.currentTier.ctvHourlyRate.toLocaleString('vi-VN')}đ/giờ) trong Ví.`}
-                    </p>
-                  </div>
+                        ? 'Hoàn thành công ích tuần'
+                        : 'Chỉ tiêu cộng đồng tuần'}
+                    </span>
+                  </p>
+                  <p className="text-xs font-bold text-[#1F1C19] mt-1">
+                    {weeklyQuota.ctvPaidShiftsUnlocked
+                      ? `Đã đủ ${weeklyQuota.ctvCommunityHoursDone}/${weeklyQuota.ctvCommunityHoursTarget} giờ công ích tuần này`
+                      : `Giờ công ích tuần này: ${weeklyQuota.ctvCommunityHoursDone}/${weeklyQuota.ctvCommunityHoursTarget} giờ`}
+                  </p>
+                  <p className="text-[11px] leading-relaxed text-[#5A534B] mt-1">
+                    {weeklyQuota.ctvPaidShiftsUnlocked
+                      ? `Mọi giờ đồng hành tiếp theo trong tuần được tự động tổng kết thù lao ${volunteerTier.currentTier.name} (${volunteerTier.currentTier.ctvSharePct}% · ${volunteerTier.currentTier.ctvHourlyRate.toLocaleString('vi-VN')}đ/giờ) tại Ví Thu Nhập.`
+                      : `Nhận mọi ca bình thường để đối đãi công bằng với mọi Người cao tuổi. ${weeklyQuota.ctvCommunityHoursTarget} giờ đầu tuần tự động tính công ích (CTXH), từ giờ thứ ${weeklyQuota.ctvCommunityHoursTarget + 1} tự động tính lương ${volunteerTier.currentTier.name} (${volunteerTier.currentTier.ctvHourlyRate.toLocaleString('vi-VN')}đ/giờ) trong Ví.`}
+                  </p>
                 </div>
                 <span
-                  className={`text-xs font-extrabold tabular-nums whitespace-nowrap shrink-0 ${
+                  className={`text-sm font-bold tabular-nums whitespace-nowrap shrink-0 ${
                     weeklyQuota.ctvPaidShiftsUnlocked
-                      ? 'text-[#2E7D32]'
-                      : 'text-[#9A6E2F]'
+                      ? 'text-[#3D6B59]'
+                      : 'text-[#A6834B]'
                   }`}
                 >
                   {weeklyQuota.ctvCommunityHoursDone}/{weeklyQuota.ctvCommunityHoursTarget}h
@@ -687,13 +702,13 @@ export const VolunteerView: React.FC = () => {
               </div>
 
               <div
-                className={`h-2 w-full rounded-full overflow-hidden ${
-                  weeklyQuota.ctvPaidShiftsUnlocked ? 'bg-[#DCECDC]' : 'bg-[#EFE2CC]'
+                className={`h-1.5 w-full rounded-full overflow-hidden ${
+                  weeklyQuota.ctvPaidShiftsUnlocked ? 'bg-[#D2E4DB]' : 'bg-[#EFE9DF]'
                 }`}
               >
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
-                    weeklyQuota.ctvPaidShiftsUnlocked ? 'bg-[#2E7D32]' : 'bg-[#B08347]'
+                    weeklyQuota.ctvPaidShiftsUnlocked ? 'bg-[#3D6B59]' : 'bg-[#A6834B]'
                   }`}
                   style={{
                     width: `${Math.min(
@@ -710,7 +725,7 @@ export const VolunteerView: React.FC = () => {
             </section>
 
             {/* Segmented Filter */}
-            <div className="grid grid-cols-3 gap-1 p-1 bg-[#EAE4DB]/70 rounded-xl">
+            <div className="grid grid-cols-3 gap-1 p-1 bg-[#EFE9DF] border border-[#E5DDD0] rounded-xl">
               {(
                 [
                   { id: 'assigned', label: 'Ca của bạn' },
@@ -890,6 +905,24 @@ export const VolunteerView: React.FC = () => {
         )}
 
         {/* TAB 2: ACTIVE SHIFT */}
+        {tab === 'active' && !activeShift && (
+          <section className="card-elevated rounded-2xl p-6 text-center space-y-3">
+            <p className="text-sm font-extrabold text-[#1F1E1C]">
+              Chưa có ca đồng hành nào đang thực hiện
+            </p>
+            <p className="text-xs text-[#5C5852] leading-relaxed">
+              Khi có ca mới hoặc sau khi bạn nhận ca ở mục Danh sách ca, thông tin Check-in GPS và báo cáo cuối buổi sẽ hiển thị tại đây.
+            </p>
+            <button
+              type="button"
+              onClick={() => setTab('shifts')}
+              className="w-full min-h-[44px] rounded-xl bg-[#1F1E1C] hover:bg-[#33312E] text-white text-xs font-bold transition-colors"
+            >
+              Xem danh sách ca
+            </button>
+          </section>
+        )}
+
         {tab === 'active' && activeShift && (
           <>
             {/* Active Shift Summary & GPS Check-in / Check-out */}
@@ -2023,23 +2056,23 @@ export const VolunteerView: React.FC = () => {
       {/* Bottom Tab Bar (4 concise tabs) */}
       <nav
         aria-label="Điều hướng Cộng tác viên"
-        className="absolute inset-x-0 bottom-0 bg-white/95 backdrop-blur-md border-t border-[#E7DFD3] grid grid-cols-4 h-16 px-1"
+        className="absolute inset-x-0 bottom-0 bg-[#FFFDFA]/95 backdrop-blur-md border-t border-[#E5DDD0] grid grid-cols-4 h-16 px-1"
       >
         <button
           type="button"
           onClick={() => setTab('shifts')}
           className={`relative min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
-            tab === 'shifts' ? 'text-[#E26B3B]' : 'text-[#7D756B] hover:text-[#231F1C]'
+            tab === 'shifts' ? 'text-[#B85A32]' : 'text-[#7D756B] hover:text-[#1F1C19]'
           }`}
         >
           {tab === 'shifts' && (
             <motion.span
               layoutId="volunteer-tab-indicator"
               transition={SPRING_SNAPPY}
-              className="absolute top-0 w-8 h-0.5 rounded-full bg-[#E26B3B]"
+              className="absolute top-0 w-8 h-0.5 rounded-full bg-[#B85A32]"
             />
           )}
-          <Briefcase className="w-5 h-5" />
+          <Briefcase className="w-5 h-5 stroke-[1.75]" />
           <span className="text-[11px] font-bold whitespace-nowrap">Lịch ca</span>
         </button>
 
@@ -2047,20 +2080,20 @@ export const VolunteerView: React.FC = () => {
           type="button"
           onClick={() => setTab('active')}
           className={`relative min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
-            tab === 'active' ? 'text-[#E26B3B]' : 'text-[#7D756B] hover:text-[#231F1C]'
+            tab === 'active' ? 'text-[#B85A32]' : 'text-[#7D756B] hover:text-[#1F1C19]'
           }`}
         >
           {tab === 'active' && (
             <motion.span
               layoutId="volunteer-tab-indicator"
               transition={SPRING_SNAPPY}
-              className="absolute top-0 w-8 h-0.5 rounded-full bg-[#E26B3B]"
+              className="absolute top-0 w-8 h-0.5 rounded-full bg-[#B85A32]"
             />
           )}
           <div className="relative">
-            <ClipboardCheck className="w-5 h-5" />
+            <ClipboardCheck className="w-5 h-5 stroke-[1.75]" />
             {liveCheckedInShift && (
-              <span className="absolute -top-1 -right-2.5 px-1 rounded bg-[#2E7D32] text-white text-[8px] font-extrabold leading-tight">
+              <span className="absolute -top-1 -right-2.5 px-1 rounded bg-[#3D6B59] text-white text-[8px] font-bold leading-tight">
                 Live
               </span>
             )}
@@ -2072,17 +2105,17 @@ export const VolunteerView: React.FC = () => {
           type="button"
           onClick={() => setTab('wallet')}
           className={`relative min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
-            tab === 'wallet' ? 'text-[#E26B3B]' : 'text-[#7D756B] hover:text-[#231F1C]'
+            tab === 'wallet' ? 'text-[#B85A32]' : 'text-[#7D756B] hover:text-[#1F1C19]'
           }`}
         >
           {tab === 'wallet' && (
             <motion.span
               layoutId="volunteer-tab-indicator"
               transition={SPRING_SNAPPY}
-              className="absolute top-0 w-8 h-0.5 rounded-full bg-[#E26B3B]"
+              className="absolute top-0 w-8 h-0.5 rounded-full bg-[#B85A32]"
             />
           )}
-          <Wallet className="w-5 h-5" />
+          <Wallet className="w-5 h-5 stroke-[1.75]" />
           <span className="text-[11px] font-bold whitespace-nowrap">Ví thu nhập</span>
         </button>
 
@@ -2090,20 +2123,20 @@ export const VolunteerView: React.FC = () => {
           type="button"
           onClick={() => setTab('profile')}
           className={`relative min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors ${
-            tab === 'profile' ? 'text-[#E26B3B]' : 'text-[#7D756B] hover:text-[#231F1C]'
+            tab === 'profile' ? 'text-[#B85A32]' : 'text-[#7D756B] hover:text-[#1F1C19]'
           }`}
         >
           {tab === 'profile' && (
             <motion.span
               layoutId="volunteer-tab-indicator"
               transition={SPRING_SNAPPY}
-              className="absolute top-0 w-8 h-0.5 rounded-full bg-[#E26B3B]"
+              className="absolute top-0 w-8 h-0.5 rounded-full bg-[#B85A32]"
             />
           )}
           <div className="relative">
-            <User className="w-5 h-5" />
+            <User className="w-5 h-5 stroke-[1.75]" />
             {profileReviewAlertCount > 0 && (
-              <span className="absolute -top-1 -right-2.5 min-w-[16px] px-1 rounded bg-[#E26B3B] text-white text-[9px] font-extrabold leading-tight text-center tabular-nums">
+              <span className="absolute -top-1 -right-2.5 min-w-[16px] px-1 rounded bg-[#B85A32] text-white text-[9px] font-bold leading-tight text-center tabular-nums">
                 {profileReviewAlertCount}
               </span>
             )}

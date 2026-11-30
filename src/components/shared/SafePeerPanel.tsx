@@ -13,7 +13,6 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
-  Sparkles,
   Square,
   UserPlus,
   Volume2,
@@ -966,12 +965,9 @@ export const SafePeerPanel: React.FC = () => {
       {/* 3. Family-Verified Suggestions (Gợi ý từ người thân đã xác minh) */}
       {pendingSuggestions.length > 0 && (
         <section className="space-y-2">
-          <div className="flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-[#B08347] shrink-0" />
-            <h3 className="text-xs font-extrabold text-[#615A52] tabular-nums">
-              Gợi ý từ người thân đã xác minh ({pendingSuggestions.length})
-            </h3>
-          </div>
+          <h3 className="text-xs font-extrabold text-[#615A52] tabular-nums">
+            Gợi ý từ người thân đã xác minh ({pendingSuggestions.length})
+          </h3>
           <div className="space-y-2.5">
             {pendingSuggestions.map((sug) => (
               <article
