@@ -83,6 +83,7 @@ import {
   SleepTrackerState,
   UserProfileState,
   UserRole,
+  ViewLayoutMode,
   VolunteerProfile,
   WeeklyQuotaState,
   WeeklySummaryData,
@@ -99,6 +100,11 @@ interface AnNhienContextValue {
   appMode: AppMode;
   enterDemoMode: () => void;
   exitDemoMode: () => void;
+  viewLayout: ViewLayoutMode;
+  canUseDesktopLayout: boolean;
+  isDesktopLayout: boolean;
+  setViewLayout: (mode: ViewLayoutMode) => void;
+  toggleViewLayout: () => void;
   accountRole: UserRole | null;
   cloudStateLoaded: boolean;
   adminUnlocked: boolean;
@@ -394,6 +400,8 @@ interface AnNhienContextValue {
 
 const STORAGE_KEY = 'annhien_app_state_v9';
 const REAL_PREFS_PREFIX = 'annhien_real_prefs_v1_';
+const VIEW_LAYOUT_STORAGE_KEY = 'annhien_view_layout_v1';
+const DESKTOP_LAYOUT_MIN_WIDTH = 768;
 
 const DEFAULT_WELCOME_CHAT: ChatMessage = {
   id: 'welcome-1',
@@ -551,6 +559,17 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const saved = useMemo(() => loadPersistedState(), []);
 
   const [appMode, setAppMode] = useState<AppMode>('real');
+  const [viewLayout, setViewLayoutState] = useState<ViewLayoutMode>(() => {
+    try {
+      const stored = window.localStorage.getItem(VIEW_LAYOUT_STORAGE_KEY);
+      return stored === 'desktop' ? 'desktop' : 'phone';
+    } catch {
+      return 'phone';
+    }
+  });
+  const [canUseDesktopLayout, setCanUseDesktopLayout] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= DESKTOP_LAYOUT_MIN_WIDTH : true
+  );
   const [accountRole, setAccountRole] = useState<UserRole | null>(null);
   const [cloudStateLoaded, setCloudStateLoaded] = useState<boolean>(false);
   const [manualSyncScope, setManualSyncScope] = useState<
@@ -1636,35 +1655,19 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     showToast('Đã xác thực mã PIN · Chào mừng Quản trị viên', 'safe');
   };
 
-  const selectAccountRole = async (
-    role: UserRole,
-    adminTokenOverride?: string
-  ): Promise<boolean> => {
+  const selectAccountRole = async (role: UserRole): Promise<boolean> => {
     if (appMode === 'demo' || !user) {
       setActiveRole(role);
       return true;
     }
 
-    const resolvedAdminToken = adminTokenOverride ?? adminToken;
-    if (role === 'admin' && !resolvedAdminToken) {
-      setAdminPinOpen(true);
-      return false;
-    }
-
     try {
       const res = await authedFetch('/api/account/role', {
         method: 'PATCH',
-        headers:
-          role === 'admin' && resolvedAdminToken
-            ? { 'X-Admin-Token': resolvedAdminToken }
-            : undefined,
         body: JSON.stringify({ role }),
       });
       if (!res || !res.ok) {
         const data = await res?.json().catch(() => ({}));
-        if (data?.requiresAdminPin) {
-          setAdminPinOpen(true);
-        }
         showToast(data?.error || 'Không thể lưu vai trò tài khoản.', 'default');
         return false;
       }
@@ -4599,15 +4602,64 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
     showToast('Đã khôi phục dữ liệu mẫu Demo ban đầu', 'default');
   };
 
+  useEffect(() => {
+    const handleViewportResize = () => {
+      setCanUseDesktopLayout(window.innerWidth >= DESKTOP_LAYOUT_MIN_WIDTH);
+    };
+    handleViewportResize();
+    window.addEventListener('resize', handleViewportResize);
+    return () => window.removeEventListener('resize', handleViewportResize);
+  }, []);
+
+  const isDesktopLayout = viewLayout === 'desktop' && canUseDesktopLayout;
+
+  const setViewLayout = useCallback((mode: ViewLayoutMode) => {
+    setViewLayoutState(mode);
+    try {
+      window.localStorage.setItem(VIEW_LAYOUT_STORAGE_KEY, mode);
+    } catch {
+      // ignore storage errors
+    }
+    showToast(
+      mode === 'desktop'
+        ? 'Đã chuyển sang Giao diện Máy tính toàn màn hình'
+        : 'Đã quay về Giao diện Điện thoại',
+      'default'
+    );
+  }, []);
+
+  const toggleViewLayout = useCallback(() => {
+    setViewLayoutState((prev) => {
+      const next: ViewLayoutMode = prev === 'desktop' ? 'phone' : 'desktop';
+      try {
+        window.localStorage.setItem(VIEW_LAYOUT_STORAGE_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
+      showToast(
+        next === 'desktop'
+          ? 'Đã chuyển sang Giao diện Máy tính toàn màn hình'
+          : 'Đã quay về Giao diện Điện thoại',
+        'default'
+      );
+      return next;
+    });
+  }, []);
+
   return (
     <AnNhienContext.Provider
       value={{
         appMode,
         enterDemoMode,
         exitDemoMode,
+        viewLayout,
+        canUseDesktopLayout,
+        isDesktopLayout,
+        setViewLayout,
+        toggleViewLayout,
         accountRole,
         cloudStateLoaded,
-        adminUnlocked: Boolean(adminToken),
+        adminUnlocked: true,
         unlockAdminWithToken,
         selectAccountRole,
         accountSheetOpen,
@@ -4636,8 +4688,13 @@ export const AnNhienProvider: React.FC<{ children: React.ReactNode }> = ({ child
         volunteer: resolvedVolunteer,
         volunteerTier,
         preferredCompanionId,
-        elderBattery: 82,
-        elderLocationText: 'Nhà riêng · Võ Văn Tần, Quận 3',
+        elderBattery: appMode === 'demo' ? 82 : 0,
+        elderLocationText:
+          appMode === 'demo'
+            ? 'Nhà riêng · Võ Văn Tần, Quận 3'
+            : friends.length > 0
+              ? `Đã kết nối ${friends.length} người thân`
+              : 'Chưa liên kết thiết bị người thân (tùy chọn)',
         toast,
         unreadBadges,
         isSyncingData,

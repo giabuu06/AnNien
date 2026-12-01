@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
+import { useAnNhien } from '../../context/AnNhienContext';
 import { ASSETS } from '../../data/initialData';
 import { UserRole } from '../../types/annhien';
 
@@ -681,6 +682,8 @@ export const AnimatedBottomSheet: React.FC<AnimatedBottomSheetProps> = ({
   sheetClassName = 'w-full max-h-[88%] bg-[#FAF9F6] rounded-t-[28px] border-t border-[#E6DDD0] shadow-2xl flex flex-col overflow-hidden',
   children,
 }) => {
+  const { isDesktopLayout } = useAnNhien();
+
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -691,6 +694,10 @@ export const AnimatedBottomSheet: React.FC<AnimatedBottomSheetProps> = ({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose]);
+
+  const resolvedSheetClassName = isDesktopLayout
+    ? `${sheetClassName} !w-full !max-w-[560px] !max-h-[86vh] !rounded-[26px] !border !border-[#DFD5C6] shadow-[0_28px_72px_-20px_rgba(31,28,25,0.42)]`
+    : sheetClassName;
 
   return (
     <AnimatePresence>
@@ -704,15 +711,27 @@ export const AnimatedBottomSheet: React.FC<AnimatedBottomSheetProps> = ({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18, ease: EASE_SMOOTH }}
           onClick={onClose}
-          className={`${positionClass} inset-0 ${zIndexClass} ${backdropClass} flex items-end justify-center`}
+          className={`${positionClass} inset-0 ${zIndexClass} ${backdropClass} flex ${
+            isDesktopLayout ? 'items-center justify-center p-6' : 'items-end justify-center'
+          }`}
         >
           <motion.div
-            initial={{ y: '100%', opacity: 0.92 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: '100%', opacity: 0.9 }}
-            transition={SPRING_SHEET}
+            initial={
+              isDesktopLayout
+                ? { opacity: 0, scale: 0.96, y: 12 }
+                : { y: '100%', opacity: 0.92 }
+            }
+            animate={
+              isDesktopLayout ? { opacity: 1, scale: 1, y: 0 } : { y: 0, opacity: 1 }
+            }
+            exit={
+              isDesktopLayout
+                ? { opacity: 0, scale: 0.96, y: 8 }
+                : { y: '100%', opacity: 0.9 }
+            }
+            transition={isDesktopLayout ? { duration: 0.2, ease: EASE_SMOOTH } : SPRING_SHEET}
             onClick={(e) => e.stopPropagation()}
-            className={sheetClassName}
+            className={resolvedSheetClassName}
           >
             {children}
           </motion.div>

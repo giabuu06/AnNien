@@ -7,7 +7,9 @@ import {
   Info,
   LogOut,
   MessageCircle,
+  Monitor,
   RotateCcw,
+  Smartphone,
   UserRound,
   Wifi,
   X,
@@ -38,6 +40,13 @@ const ROLE_OPTIONS: { id: UserRole; label: string; shortLabel: string }[] = [
 ];
 
 const ROLE_ORDER: readonly UserRole[] = ['senior', 'family', 'volunteer', 'admin'];
+
+const ROLE_WORKSPACE_TITLES: Record<UserRole, string> = {
+  senior: 'Không gian Người cao tuổi',
+  family: 'Không gian Con cháu',
+  volunteer: 'Cổng CTV Sinh viên',
+  admin: 'Trung tâm Quản trị',
+};
 
 // True flagship 19.5:9 modern smartphone proportions (iPhone 16 Pro: 393×852pt screen)
 // Concentric corner geometry: screen 44px + obsidian bezel 9px = 53px + titanium rim 2.5px = 55.5px
@@ -113,6 +122,9 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
   const {
     appMode,
     exitDemoMode,
+    canUseDesktopLayout,
+    isDesktopLayout,
+    toggleViewLayout,
     accountRole,
     activeRole,
     setActiveRole,
@@ -320,6 +332,296 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
   const scaledH = Math.round(PHONE_OUTER_H * scale);
   const needsTransformScale = isDesktop && scale < 0.999;
 
+  const sharedOverlays = (
+    <>
+      {/* Gemini Multi-Turn Assistant Drawer */}
+      <AssistantDrawer />
+
+      {/* Native Word (.docx) Detailed Specification Exporter */}
+      <ExportWordSheet
+        open={wordExportOpen}
+        onClose={() => setWordExportOpen(false)}
+      />
+
+      {/* Account & Settings Bottom Sheet */}
+      <AccountSettingsSheet
+        open={accountSheetOpen}
+        onClose={() => setAccountSheetOpen(false)}
+        onRequestAdminPin={() => {
+          setAccountSheetOpen(false);
+          setAdminPinOpen(true);
+        }}
+      />
+
+      {/* Family & Friend Phone Connections Bottom Sheet */}
+      <FamilyConnectionsSheet />
+
+      {/* Admin 6-Digit PIN Security Modal */}
+      <AdminPinModal
+        open={adminPinOpen}
+        onClose={() => setAdminPinOpen(false)}
+        onUnlocked={(adminToken) => {
+          unlockAdminWithToken(adminToken);
+          setAdminPinOpen(false);
+        }}
+      />
+    </>
+  );
+
+  // =========================================================================
+  // DEDICATED FULL-SCREEN DESKTOP SHELL (No phone frame, no Dynamic Island)
+  // =========================================================================
+  if (isDesktopLayout) {
+    return (
+      <div
+        data-layout="desktop"
+        className={`h-[100dvh] w-full ${screenBgClass} flex flex-col overflow-hidden transition-colors duration-200`}
+      >
+        {/* Full-Width Warm Editorial Desktop Top Bar */}
+        <header className="h-[60px] w-full bg-[#FFFDFA] border-b border-[#E5DDD0] px-5 lg:px-7 flex items-center justify-between gap-4 shrink-0 z-30">
+          {/* Brand + Active Workspace Context */}
+          <div className="flex items-center gap-3 min-w-0 shrink-0">
+            <BrandLogoMark
+              size="sm"
+              surface="light"
+              alt="Logo An Niên"
+              className="w-8 h-8"
+            />
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="font-editorial text-[21px] font-semibold tracking-tight text-[#1F1C19] whitespace-nowrap leading-none">
+                An Niên
+              </span>
+              <span className="h-4 w-px bg-[#E5DDD0] hidden lg:block" aria-hidden="true" />
+              <span className="text-xs font-semibold text-[#6A6258] hidden lg:inline truncate">
+                {showRoleOverlayTools
+                  ? ROLE_WORKSPACE_TITLES[currentRole]
+                  : 'Tài khoản độc lập · Giao diện Máy tính'}
+              </span>
+            </div>
+          </div>
+
+          {/* Center: 4-Role Demo Switcher (Demo mode only) */}
+          {isDemo && (
+            <div
+              role="tablist"
+              aria-label="Chuyển đổi 4 vai trò ứng dụng (Chế độ Demo)"
+              className="bg-[#F6F2EA] border border-[#E5DDD0] rounded-xl p-1 flex items-center gap-1 shrink-0"
+            >
+              {ROLE_OPTIONS.map((role) => {
+                const isActive = activeRole === role.id;
+                const badgeCount = liveRolePendingCounts[role.id];
+                const hasSosBadge =
+                  (role.id === 'family' || role.id === 'admin') && emergency.active;
+
+                return (
+                  <button
+                    key={role.id}
+                    role="tab"
+                    aria-selected={isActive}
+                    type="button"
+                    onClick={() => setActiveRole(role.id)}
+                    className={`relative min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold transition-colors duration-150 flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                      isActive
+                        ? 'text-[#FFFDFA]'
+                        : 'text-[#5A534B] hover:text-[#1F1C19] hover:bg-[#EFE9DF]'
+                    }`}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="desktop-demo-role-active-bg"
+                        transition={SPRING_SNAPPY}
+                        className="absolute inset-0 rounded-lg bg-[#1F1C19]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className="relative z-10">{role.shortLabel}</span>
+
+                    {hasSosBadge && !isActive && (
+                      <span className="relative z-10 px-1 py-0.5 rounded bg-[#B92B27] text-white text-[9px] font-bold leading-none shrink-0">
+                        SOS
+                      </span>
+                    )}
+
+                    {!hasSosBadge && badgeCount > 0 && !isActive && (
+                      <span className="relative z-10 min-w-[16px] h-[16px] px-1 rounded-full bg-[#B85A32] text-white text-[10px] font-bold flex items-center justify-center leading-none tabular-nums shrink-0">
+                        {badgeCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Right: 1-Tap Return to Phone Frame + Utility Actions */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={toggleViewLayout}
+              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#FAF5ED] hover:bg-[#EFE6D8] border border-[#D4C7B4] text-[#1F1C19] text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              title="Quay lại khung mô phỏng điện thoại"
+            >
+              <Smartphone className="w-3.5 h-3.5 text-[#B85A32] stroke-[2] shrink-0" />
+              <span>Giao diện Điện thoại</span>
+            </button>
+
+            <PWAInstallButton variant="compact" />
+
+            <button
+              type="button"
+              onClick={() => setWordExportOpen(true)}
+              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#1F1C19] hover:bg-[#342F2A] text-[#F6F2EA] text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+              title="Tải hồ sơ chức năng chi tiết An Niên dạng Microsoft Word (.docx)"
+            >
+              <FileText className="w-3.5 h-3.5 text-[#D8B986] stroke-[1.75] shrink-0" />
+              <span className="hidden xl:inline">Xuất bản Word</span>
+              <span className="xl:hidden">Word</span>
+            </button>
+
+            {isDemo && (
+              <>
+                <button
+                  type="button"
+                  onClick={resetDemo}
+                  className="min-h-[36px] text-xs font-medium text-[#5A534B] hover:text-[#1F1C19] flex items-center gap-1 px-2.5 py-1.5 rounded-xl hover:bg-[#F3EDE3] transition-colors whitespace-nowrap shrink-0"
+                  title="Khôi phục dữ liệu mẫu ban đầu"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 stroke-[1.75]" />
+                  <span className="hidden xl:inline">Đặt lại</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={exitDemoMode}
+                  className="min-h-[36px] px-2.5 py-1.5 rounded-xl bg-[#FFFDFA] hover:bg-[#F6EFE5] border border-[#DDD4C6] text-xs font-semibold text-[#B85A32] flex items-center gap-1 whitespace-nowrap shrink-0"
+                  title="Quay lại màn hình đăng nhập Người dùng thật"
+                >
+                  <LogOut className="w-3.5 h-3.5 stroke-[1.75]" />
+                  <span>Thoát Demo</span>
+                </button>
+              </>
+            )}
+
+            {(!isDemo && user) || (isDemo && (userProfile.isCustomName || userProfile.isCustomPhoto)) ? (
+              <button
+                type="button"
+                onClick={() => setAccountSheetOpen(true)}
+                title="Mở Tài khoản & Cài đặt"
+                className="min-h-[36px] pl-1.5 pr-3 py-1 rounded-xl bg-[#FFFDFA] hover:bg-[#F6EFE5] border border-[#DDD4C6] text-xs font-semibold text-[#1F1C19] flex items-center gap-2 whitespace-nowrap shrink-0 max-w-[180px]"
+              >
+                <span className="w-6 h-6 rounded-full overflow-hidden border border-[#DDD4C6] bg-[#F3E9DC] flex items-center justify-center shrink-0">
+                  {userProfile.photoUrl ? (
+                    <SafeImage
+                      src={userProfile.photoUrl}
+                      alt={userProfile.displayName || 'Tài khoản'}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-[10px] font-extrabold text-[#B85A32]">
+                      {getNameInitials(userProfile.displayName || user?.displayName || 'AN')}
+                    </span>
+                  )}
+                </span>
+                <span className="truncate">
+                  {userProfile.displayName || user?.displayName || 'Tài khoản'}
+                </span>
+              </button>
+            ) : !isDemo ? null : (
+              <button
+                type="button"
+                onClick={() => setAccountSheetOpen(true)}
+                title="Chỉnh sửa ảnh đại diện & Tài khoản"
+                className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#FFFDFA] hover:bg-[#F6EFE5] border border-[#DDD4C6] text-xs font-semibold text-[#1F1C19] flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                <UserRound className="w-3.5 h-3.5 text-[#8B7355] stroke-[1.75]" />
+                <span>Hồ sơ</span>
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* Real Connectivity Offline Banner */}
+        <OfflineIndicator />
+
+        {/* Full-Viewport Desktop Main Workspace */}
+        <main className="flex-1 min-h-0 w-full overflow-hidden relative">
+          {/* Desktop Top-Right Floating Toast */}
+          <AnimatePresence>
+            {toast && (
+              <motion.div
+                key={toast.id}
+                role="status"
+                aria-live="polite"
+                initial={{ opacity: 0, y: -12, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -8, scale: 0.97 }}
+                transition={{ duration: 0.18, ease: EASE_SMOOTH }}
+                className="absolute top-4 right-6 z-40 pointer-events-none max-w-[420px] w-full flex justify-end"
+              >
+                <button
+                  type="button"
+                  onClick={dismissToast}
+                  aria-label="Đóng thông báo"
+                  className={`pointer-events-auto rounded-2xl px-4 py-3 text-xs font-semibold shadow-lg flex items-center justify-between gap-3 text-left transition-opacity active:scale-[0.99] ${
+                    toast.tone === 'safe'
+                      ? 'bg-[#3D6B59] text-[#FFFDFA]'
+                      : toast.tone === 'sos'
+                        ? 'bg-[#B92B27] text-white'
+                        : 'bg-[#1F1C19] text-[#F6F2EA]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    {toast.tone === 'safe' ? (
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    ) : toast.tone === 'sos' ? (
+                      <AlertTriangle className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <Info className="w-4 h-4 text-[#F5C689] shrink-0" />
+                    )}
+                    <span className="leading-snug">{toast.text}</span>
+                  </span>
+                  <X className="w-3.5 h-3.5 opacity-75 shrink-0" />
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          <AnimatedRoleStage
+            roleKey={currentScreenKey}
+            role={currentRole}
+            roleOrder={ROLE_ORDER}
+            className="h-full w-full"
+          >
+            {children}
+          </AnimatedRoleStage>
+
+          {/* Floating Gentle Help & Q&A Trigger positioned for desktop bottom-right */}
+          <AnimatePresence>
+            {showRoleOverlayTools && currentRole !== 'senior' && !chatOpen && (
+              <motion.button
+                key="floating-help-trigger-desktop"
+                type="button"
+                initial={{ opacity: 0, y: 14, scale: 0.94 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 12, scale: 0.92 }}
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.96 }}
+                transition={SPRING_SNAPPY}
+                onClick={() => setChatOpen(true)}
+                className="absolute right-6 bottom-6 z-30 min-h-[44px] px-4 rounded-full bg-[#FFFDFA] hover:bg-white text-[#231F1C] text-xs font-bold flex items-center gap-2 shadow-[0_12px_28px_-10px_rgba(31,28,25,0.28)] border border-[#DDD4C6] whitespace-nowrap"
+              >
+                <MessageCircle className="w-4 h-4 text-[#B85A32] shrink-0" />
+                <span>Hỏi đáp An Niên</span>
+              </motion.button>
+            )}
+          </AnimatePresence>
+
+          {sharedOverlays}
+          {transitionOverlay}
+        </main>
+      </div>
+    );
+  }
+
   const phoneScreenContent = (
     <div
       className={`w-full h-full ${screenBgClass} sm:rounded-[44px] overflow-hidden flex flex-col relative pb-safe sm:pb-0 transition-colors duration-200`}
@@ -429,37 +731,7 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
           )}
         </AnimatePresence>
 
-        {/* Gemini Multi-Turn Assistant Drawer */}
-        <AssistantDrawer />
-
-        {/* Native Word (.docx) Detailed Specification Exporter */}
-        <ExportWordSheet
-          open={wordExportOpen}
-          onClose={() => setWordExportOpen(false)}
-        />
-
-        {/* Account & Settings Bottom Sheet */}
-        <AccountSettingsSheet
-          open={accountSheetOpen}
-          onClose={() => setAccountSheetOpen(false)}
-          onRequestAdminPin={() => {
-            setAccountSheetOpen(false);
-            setAdminPinOpen(true);
-          }}
-        />
-
-        {/* Family & Friend Phone Connections Bottom Sheet */}
-        <FamilyConnectionsSheet />
-
-        {/* Admin 6-Digit PIN Security Modal */}
-        <AdminPinModal
-          open={adminPinOpen}
-          onClose={() => setAdminPinOpen(false)}
-          onUnlocked={(adminToken) => {
-            unlockAdminWithToken(adminToken);
-            setAdminPinOpen(false);
-          }}
-        />
+        {sharedOverlays}
       </main>
 
       {/* Authentic Flagship Home Indicator — Desktop frame only */}
@@ -509,6 +781,18 @@ export const PhoneFrame: React.FC<PhoneFrameProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {canUseDesktopLayout && (
+              <button
+                type="button"
+                onClick={toggleViewLayout}
+                className="hidden md:flex min-h-[34px] px-3 py-1.5 rounded-xl bg-[#FFFDFA] hover:bg-[#EFE6D8] border border-[#D4C7B4] text-[#1F1C19] text-xs font-bold items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 shadow-[0_2px_8px_-4px_rgba(31,28,25,0.16)]"
+                title="Chuyển sang giao diện máy tính toàn màn hình (ẩn khung điện thoại)"
+              >
+                <Monitor className="w-3.5 h-3.5 text-[#B85A32] stroke-[2] shrink-0" />
+                <span>Giao diện Máy tính</span>
+              </button>
+            )}
+
             <PWAInstallButton variant="compact" />
 
             <button

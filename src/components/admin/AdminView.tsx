@@ -40,6 +40,8 @@ const ADMIN_TAB_ORDER: readonly AdminTab[] = ['finance', 'reconciliation', 'oper
 
 export const AdminView: React.FC = () => {
   const {
+    appMode,
+    isDesktopLayout,
     shifts,
     companions,
     emergency,
@@ -160,8 +162,137 @@ export const AdminView: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#F6F2EA] text-[#1F1C19] relative">
-      {/* Baoyu Executive Editorial Paper Header */}
+    <div
+      className={`flex h-full bg-[#F6F2EA] text-[#1F1C19] relative overflow-hidden ${
+        isDesktopLayout ? 'flex-row' : 'flex-col'
+      }`}
+    >
+      {/* Dedicated Desktop Left Console Sidebar */}
+      {isDesktopLayout && (
+        <aside className="w-[264px] xl:w-[284px] shrink-0 h-full bg-[#FFFDFA] border-r border-[#E5DDD0] p-4 flex flex-col justify-between gap-5 overflow-y-auto no-scrollbar">
+          <div className="space-y-5">
+            <div className="pb-4 border-b border-[#EFE9DF] space-y-1.5">
+              <p className="text-[10.5px] font-bold uppercase tracking-[0.07em] text-[#8B7355] truncate">
+                {userProfile.isSignedIn || userProfile.isCustomName
+                  ? `Quản trị · ${userProfile.displayName}`
+                  : 'Quản trị An Niên · 120k/h'}
+              </p>
+              <h1 className="font-serif-editorial text-[20px] font-bold text-[#1F1C19] leading-snug">
+                {tab === 'finance'
+                  ? 'Tài chính & Kinh doanh'
+                  : tab === 'reconciliation'
+                    ? 'Đối soát QR & CTV'
+                    : 'Vận hành, BH & SOS'}
+              </h1>
+            </div>
+
+            <nav aria-label="Điều hướng Quản trị Admin (Máy tính)" className="space-y-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('finance');
+                  scrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+                }}
+                className={`w-full min-h-[46px] px-3.5 rounded-xl flex items-center justify-between gap-2 text-sm font-bold transition-colors ${
+                  tab === 'finance'
+                    ? 'bg-[#1F1C19] text-[#FFFDFA]'
+                    : 'text-[#5A534B] hover:text-[#1F1C19] hover:bg-[#F5EFE6]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <BarChart3
+                    className={`w-4 h-4 ${tab === 'finance' ? 'text-[#F5C689]' : 'text-[#8B7355]'}`}
+                  />
+                  <span>Tài chính</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('reconciliation');
+                  scrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+                }}
+                className={`w-full min-h-[46px] px-3.5 rounded-xl flex items-center justify-between gap-2 text-sm font-bold transition-colors ${
+                  tab === 'reconciliation'
+                    ? 'bg-[#1F1C19] text-[#FFFDFA]'
+                    : 'text-[#5A534B] hover:text-[#1F1C19] hover:bg-[#F5EFE6]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <ReceiptText
+                    className={`w-4 h-4 ${tab === 'reconciliation' ? 'text-[#F5C689]' : 'text-[#8B7355]'}`}
+                  />
+                  <span>Đối soát QR &amp; CTV</span>
+                </span>
+                {pendingReconciliationCount > 0 && (
+                  <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#B85A32] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                    {pendingReconciliationCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setTab('operations');
+                  scrollRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+                }}
+                className={`w-full min-h-[46px] px-3.5 rounded-xl flex items-center justify-between gap-2 text-sm font-bold transition-colors ${
+                  tab === 'operations'
+                    ? 'bg-[#1F1C19] text-[#FFFDFA]'
+                    : 'text-[#5A534B] hover:text-[#1F1C19] hover:bg-[#F5EFE6]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Users
+                    className={`w-4 h-4 ${tab === 'operations' ? 'text-[#F5C689]' : 'text-[#8B7355]'}`}
+                  />
+                  <span>Vận hành &amp; SOS</span>
+                </span>
+                {emergency.active ? (
+                  <span className="px-1.5 py-0.5 rounded bg-[#B92B27] text-white text-[10px] font-bold leading-none">
+                    SOS
+                  </span>
+                ) : openOperationsAlertsCount > 0 ? (
+                  <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#B92B27] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                    {openOperationsAlertsCount}
+                  </span>
+                ) : null}
+              </button>
+            </nav>
+          </div>
+
+          <div className="space-y-2 pt-3 border-t border-[#EFE9DF]">
+            <button
+              type="button"
+              onClick={() =>
+                void refreshAppData(tab === 'operations' ? 'schedule' : 'dashboard')
+              }
+              disabled={isSyncingData}
+              className="w-full min-h-[42px] px-3.5 rounded-xl bg-[#FAF6EE] hover:bg-[#F1E8DA] border border-[#E5DDD0] disabled:opacity-60 text-xs font-bold text-[#1F1C19] flex items-center justify-center gap-2 transition-colors"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 text-[#B85A32] ${isSyncingData ? 'animate-spin' : ''}`}
+              />
+              <span>Làm mới dữ liệu</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAccountSheetOpen(true)}
+              className="w-full min-h-[42px] px-3.5 rounded-xl bg-white hover:bg-[#FAF6EE] border border-[#E5DDD0] text-xs font-bold text-[#5A534B] flex items-center justify-center gap-2 transition-colors"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              <span>Tài khoản &amp; Cài đặt</span>
+            </button>
+          </div>
+        </aside>
+      )}
+
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden relative">
+      {/* Baoyu Executive Editorial Paper Header (Mobile / Phone frame only) */}
+      {!isDesktopLayout && (
       <header className="px-4 py-3.5 bg-[#FFFDFA]/95 backdrop-blur-sm text-[#1F1C19] border-b border-[#E5DDD0] flex items-center justify-between gap-2.5 shrink-0">
         <div className="flex items-center gap-2.5 min-w-0">
           <BrandLogoMark
@@ -223,6 +354,7 @@ export const AdminView: React.FC = () => {
           </button>
         </div>
       </header>
+      )}
 
       {/* Live SOS Alert Banner synced across all roles */}
       {emergency.active && (
@@ -232,7 +364,9 @@ export const AdminView: React.FC = () => {
             <div className="min-w-0">
               <p className="text-xs font-bold">
                 {emergency.triggeredBy === 'senior'
-                  ? `SOS KHẨN CẤP từ Ông Mai Thái Sơn (${emergency.triggeredAt})`
+                  ? appMode === 'demo'
+                    ? `SOS KHẨN CẤP từ Ông Mai Thái Sơn (${emergency.triggeredAt})`
+                    : `SOS KHẨN CẤP từ Người cao tuổi (${emergency.triggeredAt})`
                   : `Cảnh báo an toàn kín từ CTV (${emergency.triggeredAt})`}
               </p>
               <p className="text-[11px] text-white/90">
@@ -253,8 +387,13 @@ export const AdminView: React.FC = () => {
       {/* Scrollable Body */}
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar px-4 py-4 pb-28 space-y-4"
+        className={`flex-1 overflow-y-auto overflow-x-hidden no-scrollbar ${
+          isDesktopLayout
+            ? 'px-8 xl:px-10 py-6 pb-16'
+            : 'px-4 py-4 pb-28 space-y-4'
+        }`}
       >
+        <div className={isDesktopLayout ? 'max-w-[1160px] mx-auto space-y-5' : 'space-y-4'}>
         {/* Contextual 1-Tap Admin Action Summary Strip (only shown when queues have open items) */}
         {(pendingReconciliationCount > 0 ||
           openDisputesCount > 0 ||
@@ -324,7 +463,11 @@ export const AdminView: React.FC = () => {
         <AnimatedTabPanel
           tabKey={tab}
           tabOrder={ADMIN_TAB_ORDER}
-          className="space-y-4"
+          className={
+            isDesktopLayout && tab === 'operations'
+              ? 'space-y-4 desktop-bento-grid'
+              : 'space-y-4'
+          }
         >
         {tab === 'finance' && <BusinessFinanceTab />}
 
@@ -370,11 +513,17 @@ export const AdminView: React.FC = () => {
                   <p className="font-bold text-[#99211E]">
                     Nguồn tín hiệu:{' '}
                     {emergency.triggeredBy === 'senior'
-                      ? 'Ông Mai Thái Sơn (Nút SOS lớn trên màn hình chính)'
-                      : 'Cộng tác viên Nguyễn Minh Anh (Nút báo động ẩn trong ca)'}
+                      ? appMode === 'demo'
+                        ? 'Ông Mai Thái Sơn (Nút SOS lớn trên màn hình chính)'
+                        : 'Người cao tuổi (Nút SOS lớn trên màn hình chính)'
+                      : appMode === 'demo'
+                        ? 'Cộng tác viên Nguyễn Minh Anh (Nút báo động ẩn trong ca)'
+                        : 'Cộng tác viên (Nút báo động ẩn trong ca)'}
                   </p>
                   <p className="text-[#5A534B] tabular-nums">
-                    Thời điểm kích hoạt: {emergency.triggeredAt} · Địa chỉ: 142/8 Võ Văn Tần, P.6, Quận 3, TP.HCM
+                    {appMode === 'demo'
+                      ? `Thời điểm kích hoạt: ${emergency.triggeredAt} · Địa chỉ: 142/8 Võ Văn Tần, P.6, Quận 3, TP.HCM`
+                      : `Thời điểm kích hoạt: ${emergency.triggeredAt}`}
                   </p>
                   <button
                     type="button"
@@ -633,9 +782,11 @@ export const AdminView: React.FC = () => {
         )}
         </AnimatedTabPanel>
         </SkeletonContentSwap>
+        </div>
       </div>
 
-      {/* Admin Bottom Tab Bar (3 focused tabs) */}
+      {/* Admin Bottom Tab Bar (3 focused tabs — Mobile / Phone frame only) */}
+      {!isDesktopLayout && (
       <nav
         aria-label="Điều hướng Quản trị Admin"
         className="absolute inset-x-0 bottom-0 bg-[#FFFDFA]/95 backdrop-blur-md border-t border-[#E5DDD0] grid grid-cols-3 h-16 px-2"
@@ -723,6 +874,8 @@ export const AdminView: React.FC = () => {
           <span className="text-[11px] font-bold whitespace-nowrap">Vận hành</span>
         </button>
       </nav>
+      )}
+      </div>
     </div>
   );
 };

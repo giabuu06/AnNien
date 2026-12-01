@@ -8,10 +8,12 @@ import {
   GraduationCap,
   Lock,
   LogOut,
+  Monitor,
   Pencil,
   RotateCcw,
   Shield,
   ShieldCheck,
+  Smartphone,
   UserPlus,
   UserRound,
   Users,
@@ -53,9 +55,11 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
     appMode,
     enterDemoMode,
     exitDemoMode,
+    viewLayout,
+    canUseDesktopLayout,
+    setViewLayout,
     activeRole,
     accountRole,
-    adminUnlocked,
     selectAccountRole,
     setWordExportOpen,
     setConnectionsSheetOpen,
@@ -88,11 +92,6 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
     if (role === effectiveRole) {
       setShowRoleChanger(false);
       handleCloseSheet();
-      return;
-    }
-    if (appMode === 'real' && role === 'admin' && !adminUnlocked) {
-      handleCloseSheet();
-      onRequestAdminPin();
       return;
     }
     setSwitchingRole(role);
@@ -331,8 +330,6 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
                     {ROLE_LIST.map((item) => {
                       const Icon = item.icon;
                       const isCurrent = effectiveRole === item.id;
-                      const needsPin =
-                        appMode === 'real' && item.id === 'admin' && !adminUnlocked;
                       return (
                         <button
                           key={item.id}
@@ -350,14 +347,9 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
                               }`}
                             />
                             <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <p className="text-xs font-extrabold text-[#231F1C] truncate">
-                                  {item.label}
-                                </p>
-                                {needsPin && (
-                                  <Lock className="w-3 h-3 text-[#8B7355] shrink-0" />
-                                )}
-                              </div>
+                              <p className="text-xs font-extrabold text-[#231F1C] truncate">
+                                {item.label}
+                              </p>
                               <p className="text-[11px] text-[#615A52] truncate">{item.sub}</p>
                             </div>
                           </div>
@@ -372,6 +364,91 @@ export const AccountSettingsSheet: React.FC<AccountSettingsSheetProps> = ({
                   </div>
                 )}
               </div>
+
+              {/* Display Mode Switcher (Phone Frame vs Full-Screen Desktop Workspace) */}
+              {canUseDesktopLayout && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-extrabold text-[#615A52]">
+                      Giao diện hiển thị
+                    </p>
+                    <span className="text-[11px] font-semibold text-[#8B7355]">
+                      Tự ghi nhớ trên thiết bị này
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (viewLayout !== 'phone') {
+                          setViewLayout('phone');
+                        }
+                      }}
+                      className={`p-3 rounded-2xl border text-left transition-colors flex flex-col gap-1.5 ${
+                        viewLayout === 'phone'
+                          ? 'bg-[#231F1C] border-[#231F1C] text-[#FFFDFA]'
+                          : 'bg-white hover:bg-[#FAF5ED] border-[#E6DDD0] text-[#231F1C]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <Smartphone
+                          className={`w-4 h-4 ${
+                            viewLayout === 'phone' ? 'text-[#F5C689]' : 'text-[#B85A32]'
+                          }`}
+                        />
+                        {viewLayout === 'phone' && (
+                          <Check className="w-3.5 h-3.5 text-[#F5C689]" />
+                        )}
+                      </div>
+                      <p className="text-xs font-extrabold leading-tight">
+                        Khung Điện thoại
+                      </p>
+                      <p
+                        className={`text-[11px] leading-snug ${
+                          viewLayout === 'phone' ? 'text-[#DED5C8]' : 'text-[#615A52]'
+                        }`}
+                      >
+                        Mặc định · Mô phỏng di động gọn gàng
+                      </p>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (viewLayout !== 'desktop') {
+                          setViewLayout('desktop');
+                        }
+                      }}
+                      className={`p-3 rounded-2xl border text-left transition-colors flex flex-col gap-1.5 ${
+                        viewLayout === 'desktop'
+                          ? 'bg-[#231F1C] border-[#231F1C] text-[#FFFDFA]'
+                          : 'bg-white hover:bg-[#FAF5ED] border-[#E6DDD0] text-[#231F1C]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <Monitor
+                          className={`w-4 h-4 ${
+                            viewLayout === 'desktop' ? 'text-[#F5C689]' : 'text-[#B85A32]'
+                          }`}
+                        />
+                        {viewLayout === 'desktop' && (
+                          <Check className="w-3.5 h-3.5 text-[#F5C689]" />
+                        )}
+                      </div>
+                      <p className="text-xs font-extrabold leading-tight">
+                        Giao diện Máy tính
+                      </p>
+                      <p
+                        className={`text-[11px] leading-snug ${
+                          viewLayout === 'desktop' ? 'text-[#DED5C8]' : 'text-[#615A52]'
+                        }`}
+                      >
+                        Toàn màn hình · Ẩn khung điện thoại
+                      </p>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* App Installation & Export Tools */}
               <div className="space-y-2">

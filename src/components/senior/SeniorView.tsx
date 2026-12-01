@@ -79,6 +79,7 @@ function blobToBase64(blob: Blob): Promise<string> {
 export const SeniorView: React.FC = () => {
   const {
     appMode,
+    isDesktopLayout,
     locketPosts,
     reminders,
     medicationSlots,
@@ -443,7 +444,10 @@ export const SeniorView: React.FC = () => {
         const res = await fetch('/api/ai/tts', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: transcript, senderName: 'Ông Sơn' }),
+          body: JSON.stringify({
+            text: transcript,
+            senderName: appMode === 'demo' ? 'Ông Sơn' : activeSeniorName,
+          }),
         });
         const data = await res.json();
         if (res.ok && data.audioBase64) {
@@ -623,14 +627,211 @@ export const SeniorView: React.FC = () => {
     <div
       data-senior-scale={seniorSettings.fontScale}
       data-senior-theme={seniorSettings.themeMode}
-      className="senior-root flex flex-col h-full bg-[#FAF9F6] text-[#231F1C] relative overflow-hidden transition-colors duration-200"
+      className={`senior-root flex h-full bg-[#FAF9F6] text-[#231F1C] relative overflow-hidden transition-colors duration-200 ${
+        isDesktopLayout ? 'flex-row' : 'flex-col'
+      }`}
     >
+      {/* Dedicated Desktop Left Accessible Navigation & SOS Rail */}
+      {isDesktopLayout && (
+        <aside
+          className={`w-[332px] xl:w-[368px] shrink-0 h-full overflow-y-auto no-scrollbar border-r p-6 flex flex-col justify-between gap-6 ${
+            isNightTheme
+              ? 'bg-[#1D1916] border-[#3B332C]'
+              : 'bg-[#FFFDFA] border-[#E5DDD0]'
+          }`}
+        >
+          <div className="space-y-5">
+            {/* Greeting + Clock */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-[#8A7152] senior-muted-text">
+                  {formattedDate}
+                </p>
+                <span className="text-[26px] font-extrabold tracking-tight text-[#E26B3B] tabular-nums leading-none shrink-0">
+                  {formattedClock}
+                </span>
+              </div>
+              <h1 className="text-[26px] font-extrabold leading-tight text-[#231F1C] senior-ink">
+                {greetingText}
+              </h1>
+            </div>
+
+            {/* Display Accessibility & Utility Row */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setDisplaySettingsOpen(true)}
+                aria-label="Mở cài đặt cỡ chữ, độ tương phản và giọng đọc"
+                title="Cài đặt cỡ chữ & hiển thị"
+                className={`flex-1 min-h-[48px] px-3.5 rounded-2xl border text-sm font-extrabold flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
+                  hasCustomDisplay
+                    ? 'bg-[#231F1C] text-[#FAF9F6] border-[#231F1C]'
+                    : isNightTheme
+                      ? 'bg-[#2E2823] text-[#F6F0E6] border-[#453C34] hover:bg-[#3A322B]'
+                      : 'bg-[#FAF7F2] hover:bg-[#F1EAE0] border-[#DDD4C7] text-[#231F1C]'
+                }`}
+              >
+                <Type className="w-5 h-5 text-[#E26B3B] shrink-0" />
+                <span>Cỡ chữ &amp; Hiển thị</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void refreshAppData('dashboard')}
+                disabled={isDashboardLoading}
+                aria-label="Làm mới thông tin hôm nay"
+                title="Làm mới"
+                className={`min-w-[48px] min-h-[48px] rounded-2xl border flex items-center justify-center disabled:opacity-60 transition-colors shrink-0 ${
+                  isNightTheme
+                    ? 'bg-[#2E2823] hover:bg-[#3A322B] border-[#453C34] text-[#DED4C8]'
+                    : 'bg-white hover:bg-[#FAF7F2] border-[#DDD4C7] text-[#5A5248]'
+                }`}
+              >
+                <RefreshCw
+                  className={`w-5 h-5 text-[#E26B3B] ${
+                    isDashboardLoading ? 'animate-spin' : ''
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* Stacked Large Accessible Section Tabs */}
+            <nav
+              role="tablist"
+              aria-label="Chọn mục chính của Ông/Bà"
+              className="space-y-2.5 pt-1"
+            >
+              {(
+                [
+                  {
+                    id: 'today' as const,
+                    label: 'Hôm nay',
+                    sub: 'Lịch nhắc & bạn đồng hành',
+                    icon: Sun,
+                    badge: nextReminder ? 1 : 0,
+                  },
+                  {
+                    id: 'pillbox' as const,
+                    label: 'Hộp thuốc 4 buổi',
+                    sub: `${takenPillSlotsCount}/4 buổi đã uống`,
+                    icon: Pill,
+                    badge: pendingPillSlotsCount,
+                  },
+                  {
+                    id: 'family' as const,
+                    label: 'Gia đình & Locket',
+                    sub: 'Gọi nhanh & lời nhắn thoại',
+                    icon: Heart,
+                    badge: connectBadgeCount,
+                  },
+                ]
+              ).map((tab) => {
+                const Icon = tab.icon;
+                const isSelected = activeSection === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => switchSection(tab.id)}
+                    className={`w-full min-h-[70px] rounded-[20px] px-4 py-3.5 border-2 flex items-center justify-between gap-3 text-left transition-all ${
+                      isSelected
+                        ? isNightTheme
+                          ? 'bg-[#3D3026] border-[#FF8A5B] text-white shadow-sm'
+                          : 'bg-[#231F1C] border-[#231F1C] text-[#FAF9F6] shadow-sm'
+                        : isNightTheme
+                          ? 'bg-[#26211D] border-[#3F3730] text-[#DED4C8] hover:bg-[#302923]'
+                          : 'bg-[#FAF8F4] border-[#E5DDD0] text-[#231F1C] hover:bg-[#F3ECE1]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <Icon
+                        className={`w-6 h-6 shrink-0 ${
+                          isSelected ? 'text-[#FF9E75]' : 'text-[#E26B3B]'
+                        }`}
+                      />
+                      <div className="min-w-0">
+                        <p className="text-base font-extrabold leading-tight truncate">
+                          {tab.label}
+                        </p>
+                        <p
+                          className={`text-xs mt-0.5 truncate ${
+                            isSelected ? 'text-[#E8DFD3]' : 'text-[#746B60] senior-muted-text'
+                          }`}
+                        >
+                          {tab.sub}
+                        </p>
+                      </div>
+                    </div>
+
+                    {tab.badge > 0 && !isSelected && (
+                      <span className="min-w-[24px] h-[24px] px-1.5 rounded-full bg-[#E26B3B] text-white text-xs font-extrabold flex items-center justify-center leading-none tabular-nums shrink-0">
+                        {tab.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          {/* Desktop Anchored Red SOS Emergency Card (Hold 3 seconds) */}
+          <div className="space-y-2.5 pt-4 border-t border-[#E5DDD0]/60">
+            {sosHint && (
+              <p className="text-center text-sm font-bold text-[#D32F2F] bg-[#FDECEC] py-2 px-3 rounded-2xl">
+                {sosHint}
+              </p>
+            )}
+            <button
+              type="button"
+              onPointerDown={startHoldSOS}
+              onPointerUp={cancelHoldSOS}
+              onPointerLeave={cancelHoldSOS}
+              onPointerCancel={cancelHoldSOS}
+              onContextMenu={(e) => e.preventDefault()}
+              onKeyDown={(e) => {
+                if ((e.key === ' ' || e.key === 'Enter') && !isHoldingSOS) {
+                  e.preventDefault();
+                  startHoldSOS();
+                }
+              }}
+              onKeyUp={(e) => {
+                if (e.key === ' ' || e.key === 'Enter') {
+                  cancelHoldSOS();
+                }
+              }}
+              className="relative w-full min-h-[68px] rounded-[22px] bg-[#D32F2F] hover:bg-[#BE2424] text-white font-extrabold text-base overflow-hidden select-none touch-none shadow-md active:scale-[0.99] transition-transform"
+            >
+              <div
+                className="absolute inset-y-0 left-0 bg-[#9A1B1B] transition-none"
+                style={{ width: `${holdProgress}%` }}
+              />
+              <span className="relative z-10 flex items-center justify-center gap-2.5 px-4">
+                <AlertTriangle className="w-6 h-6 shrink-0" />
+                <span>
+                  {isHoldingSOS
+                    ? `ĐANG KÍCH HOẠT SOS... (${remainingHoldSeconds}s)`
+                    : 'GỌI KHẨN CẤP SOS (Giữ 3s)'}
+                </span>
+              </span>
+            </button>
+          </div>
+        </aside>
+      )}
+
       {/* Scrollable Main Content — Generous Margins & Calm Breathing Room */}
       <div
         ref={scrollContainerRef}
-        className="flex-1 overflow-y-auto no-scrollbar px-5 pt-5 pb-32 space-y-6"
+        className={`flex-1 overflow-y-auto no-scrollbar ${
+          isDesktopLayout
+            ? 'px-8 xl:px-10 py-7 pb-16'
+            : 'px-5 pt-5 pb-32 space-y-6'
+        }`}
       >
-        {/* 1. Calm Editorial Greeting Header + Simplified Controls */}
+        <div className={isDesktopLayout ? 'max-w-[820px] mx-auto space-y-6' : 'space-y-6'}>
+        {/* 1. Calm Editorial Greeting Header + Simplified Controls (Mobile / Phone frame only) */}
+        {!isDesktopLayout && (
         <header
           className={`space-y-4 pb-5 border-b ${
             isNightTheme ? 'border-[#3B332C]' : 'border-[#ECE4D8]'
@@ -783,6 +984,7 @@ export const SeniorView: React.FC = () => {
             })}
           </nav>
         </header>
+        )}
 
         <SkeletonContentSwap
           isLoading={isDashboardLoading}
@@ -1690,9 +1892,11 @@ export const SeniorView: React.FC = () => {
           </>
         )}
         </SkeletonContentSwap>
+        </div>
       </div>
 
-      {/* 7. Fixed Bottom Red SOS Button (Hold 3 seconds) */}
+      {/* 7. Fixed Bottom Red SOS Button (Hold 3 seconds — Mobile / Phone frame only) */}
+      {!isDesktopLayout && (
       <div className="senior-bottom-fade absolute inset-x-0 bottom-0 px-5 pb-4 pt-7 bg-gradient-to-t from-[#FAF9F6] via-[#FAF9F6] to-transparent">
         {sosHint && (
           <p className="text-center text-sm font-bold text-[#D32F2F] mb-2.5 bg-[#FDECEC] py-2 px-4 rounded-2xl">
@@ -1733,6 +1937,7 @@ export const SeniorView: React.FC = () => {
           </span>
         </button>
       </div>
+      )}
 
       {/* Smooth Push Overlay: Today's Companion Detail Screen */}
       <AnimatedPageOverlay
@@ -1809,10 +2014,14 @@ export const SeniorView: React.FC = () => {
                     <ShieldCheck className="w-6 h-6 text-[#2E7D32] shrink-0 mt-0.5" />
                     <p className="text-base font-bold text-[#2E7D32] leading-snug">
                       {todayShift.isFreeWeeklyQuota
-                        ? 'Suất ưu đãi 2 giờ miễn phí tuần này · An Niên tài trợ bảo hiểm · Ông không cần trả tiền'
+                        ? 'Suất ưu đãi 2 giờ miễn phí tuần này · An Niên tài trợ bảo hiểm · Không cần trả tiền mặt'
                         : todayShift.paymentStatus === 'pending_verification'
-                          ? 'Anh Bửu đã chuyển khoản QR cho buổi hôm nay · Ông không cần đưa tiền mặt cho cháu'
-                          : 'Anh Bửu đã thanh toán & bảo hiểm an toàn · Ông không cần trả thêm tiền mặt'}
+                          ? appMode === 'demo'
+                            ? 'Anh Bửu đã chuyển khoản QR cho buổi hôm nay · Ông không cần đưa tiền mặt cho cháu'
+                            : 'Gia đình đã chuyển khoản QR cho buổi hôm nay · Không cần trả tiền mặt'
+                          : appMode === 'demo'
+                            ? 'Anh Bửu đã thanh toán & bảo hiểm an toàn · Ông không cần trả thêm tiền mặt'
+                            : 'Gia đình đã thanh toán & bảo hiểm an toàn · Không cần trả thêm tiền mặt'}
                     </p>
                   </div>
 
@@ -1875,70 +2084,107 @@ export const SeniorView: React.FC = () => {
             <div className="flex items-center gap-3">
               <AlertTriangle className="w-8 h-8 shrink-0" />
               <div>
-                <p className="text-sm font-semibold opacity-90">ĐÃ BÁO TỚI ANH BỬU</p>
+                <p className="text-sm font-semibold opacity-90">
+                  {appMode === 'demo'
+                    ? 'ĐÃ BÁO TỚI ANH BỬU'
+                    : friends.length > 0
+                      ? 'ĐÃ BÁO TỚI NGƯỜI THÂN ĐÃ KẾT NỐI'
+                      : 'CHẾ ĐỘ KHẨN CẤP ĐỘC LẬP'}
+                </p>
                 <h2 className="text-2xl font-extrabold leading-tight">THẺ ID Y TẾ KHẨN CẤP</h2>
               </div>
             </div>
           </div>
 
           <div className="p-5 space-y-4 flex-1">
-            <div className="bg-white rounded-2xl border-2 border-[#D32F2F]/25 p-5 space-y-4">
-              <div className="flex items-start justify-between gap-3 border-b border-[#EFEAE2] pb-4">
-                <div className="min-w-0">
-                  <p className="text-sm text-[#615A52] font-medium">Họ và tên</p>
-                  <p className="text-2xl font-extrabold text-[#231F1C] mt-0.5 leading-tight">
-                    {MEDICAL_ID_ONG_BA.fullName}
-                  </p>
-                  <p className="text-lg text-[#615A52] mt-0.5 tabular-nums">
-                    {MEDICAL_ID_ONG_BA.age} tuổi
+            {appMode === 'demo' ? (
+              <div className="bg-white rounded-2xl border-2 border-[#D32F2F]/25 p-5 space-y-4">
+                <div className="flex items-start justify-between gap-3 border-b border-[#EFEAE2] pb-4">
+                  <div className="min-w-0">
+                    <p className="text-sm text-[#615A52] font-medium">Họ và tên</p>
+                    <p className="text-2xl font-extrabold text-[#231F1C] mt-0.5 leading-tight">
+                      {MEDICAL_ID_ONG_BA.fullName}
+                    </p>
+                    <p className="text-lg text-[#615A52] mt-0.5 tabular-nums">
+                      {MEDICAL_ID_ONG_BA.age} tuổi
+                    </p>
+                  </div>
+                  <div className="bg-[#FDECEC] text-[#D32F2F] rounded-xl px-4 py-2.5 text-center shrink-0">
+                    <p className="text-xs font-bold">NHÓM MÁU</p>
+                    <p className="text-3xl font-extrabold tabular-nums">
+                      {MEDICAL_ID_ONG_BA.bloodType}
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-base text-[#615A52] font-medium">Bệnh nền</p>
+                  <p className="text-xl font-bold text-[#231F1C] mt-1">
+                    {MEDICAL_ID_ONG_BA.conditions}
                   </p>
                 </div>
-                <div className="bg-[#FDECEC] text-[#D32F2F] rounded-xl px-4 py-2.5 text-center shrink-0">
-                  <p className="text-xs font-bold">NHÓM MÁU</p>
-                  <p className="text-3xl font-extrabold tabular-nums">
-                    {MEDICAL_ID_ONG_BA.bloodType}
+
+                <div className="border-t border-[#EFEAE2] pt-3">
+                  <p className="text-base text-[#615A52] font-medium">Dị ứng thuốc / thức ăn</p>
+                  <p className="text-xl font-bold text-[#2E7D32] mt-1">
+                    {MEDICAL_ID_ONG_BA.allergies}
+                  </p>
+                </div>
+
+                <div className="border-t border-[#EFEAE2] pt-3">
+                  <p className="text-base text-[#615A52] font-medium">Địa chỉ nhà</p>
+                  <p className="text-lg font-semibold text-[#231F1C] mt-1">
+                    {MEDICAL_ID_ONG_BA.address}
                   </p>
                 </div>
               </div>
-
-              <div>
-                <p className="text-base text-[#615A52] font-medium">Bệnh nền</p>
-                <p className="text-xl font-bold text-[#231F1C] mt-1">
-                  {MEDICAL_ID_ONG_BA.conditions}
+            ) : (
+              <div className="bg-white rounded-2xl border-2 border-[#D32F2F]/25 p-5 space-y-3">
+                <p className="text-sm text-[#615A52] font-medium">Chủ tài khoản</p>
+                <p className="text-2xl font-extrabold text-[#231F1C] leading-tight">
+                  {activeSeniorName}
+                </p>
+                <p className="text-base text-[#615A52] leading-relaxed">
+                  {friends.length > 0
+                    ? `Đã kết nối ${friends.length} người thân. Bạn có thể gọi nhanh bên dưới hoặc gọi Cấp cứu 115.`
+                    : 'Tài khoản chưa liên kết người thân. Bạn có thể gọi ngay Cấp cứu 115 bên dưới.'}
                 </p>
               </div>
-
-              <div className="border-t border-[#EFEAE2] pt-3">
-                <p className="text-base text-[#615A52] font-medium">Dị ứng thuốc / thức ăn</p>
-                <p className="text-xl font-bold text-[#2E7D32] mt-1">
-                  {MEDICAL_ID_ONG_BA.allergies}
-                </p>
-              </div>
-
-              <div className="border-t border-[#EFEAE2] pt-3">
-                <p className="text-base text-[#615A52] font-medium">Địa chỉ nhà</p>
-                <p className="text-lg font-semibold text-[#231F1C] mt-1">
-                  {MEDICAL_ID_ONG_BA.address}
-                </p>
-              </div>
-            </div>
+            )}
 
             <div className="space-y-3 pt-1">
-              <button
-                type="button"
-                onClick={() =>
-                  setActiveCall({
-                    name: MEDICAL_ID_ONG_BA.emergencyContactName,
-                    relation: MEDICAL_ID_ONG_BA.emergencyContactRelation,
-                    phone: MEDICAL_ID_ONG_BA.emergencyContactPhone,
-                    avatar: ASSETS.avatarBuu,
-                  })
-                }
-                className="w-full min-h-[60px] rounded-2xl bg-[#2E7D32] hover:bg-[#256628] active:scale-[0.98] transition-transform text-white text-xl font-bold flex items-center justify-center gap-3 px-4"
-              >
-                <Phone className="w-6 h-6 shrink-0" />
-                <span>Gọi Anh Bửu (Con trai)</span>
-              </button>
+              {appMode === 'demo' ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveCall({
+                      name: MEDICAL_ID_ONG_BA.emergencyContactName,
+                      relation: MEDICAL_ID_ONG_BA.emergencyContactRelation,
+                      phone: MEDICAL_ID_ONG_BA.emergencyContactPhone,
+                      avatar: ASSETS.avatarBuu,
+                    })
+                  }
+                  className="w-full min-h-[60px] rounded-2xl bg-[#2E7D32] hover:bg-[#256628] active:scale-[0.98] transition-transform text-white text-xl font-bold flex items-center justify-center gap-3 px-4"
+                >
+                  <Phone className="w-6 h-6 shrink-0" />
+                  <span>Gọi Anh Bửu (Con trai)</span>
+                </button>
+              ) : friends[0] ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveCall({
+                      name: friends[0].displayName,
+                      relation: friends[0].relationLabel || 'Người thân',
+                      phone: friends[0].phoneNumber || friends[0].maskedPhone || 'Kết nối An Niên',
+                    })
+                  }
+                  className="w-full min-h-[60px] rounded-2xl bg-[#2E7D32] hover:bg-[#256628] active:scale-[0.98] transition-transform text-white text-xl font-bold flex items-center justify-center gap-3 px-4"
+                >
+                  <Phone className="w-6 h-6 shrink-0" />
+                  <span>Gọi {friends[0].displayName}</span>
+                </button>
+              ) : null}
 
               <button
                 type="button"

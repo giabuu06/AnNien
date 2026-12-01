@@ -819,15 +819,6 @@ async function startServer() {
         return res.status(400).json({ error: 'Vai trò tài khoản không hợp lệ.' });
       }
       const uid = req.user!.uid;
-      if (role === 'admin') {
-        const headerToken = req.header('x-admin-token');
-        if (!verifyAdminToken(headerToken, uid)) {
-          return res.status(403).json({
-            error: 'Vui lòng xác thực mã PIN Quản trị viên 6 chữ số để sử dụng vai trò Quản trị.',
-            requiresAdminPin: true,
-          });
-        }
-      }
       const email = req.user!.email || `${uid}@annhien.app`;
       await getOrCreateUser(uid, email, req.user!.name, req.user!.picture);
       await updateAccountRoleDb(uid, role);

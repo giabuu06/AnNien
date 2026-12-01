@@ -109,6 +109,7 @@ function formatSecClock(sec: number): string {
 export const FamilyView: React.FC = () => {
   const {
     appMode,
+    isDesktopLayout,
     locketPosts,
     reminders,
     medicationSlots,
@@ -138,6 +139,7 @@ export const FamilyView: React.FC = () => {
     cancelSOS,
     setAccountSheetOpen,
     setConnectionsSheetOpen,
+    friends,
     incomingRequests,
     isSyncingData,
     syncingScope,
@@ -150,7 +152,27 @@ export const FamilyView: React.FC = () => {
     (userProfile.isSignedIn || userProfile.isCustomName) && userProfile.displayName
       ? userProfile.displayName
       : 'Anh Bửu';
-  const activeFamilyAvatar = userProfile.photoUrl || ASSETS.avatarBuu;
+  const activeFamilyAvatar = userProfile.photoUrl || (appMode === 'demo' ? ASSETS.avatarBuu : '');
+  const linkedElder = useMemo(
+    () =>
+      appMode === 'real'
+        ? (friends.find((f) => f.role === 'senior') ?? friends[0] ?? null)
+        : null,
+    [appMode, friends]
+  );
+  const hasLinkedElder = appMode === 'demo' || Boolean(linkedElder);
+  const elderHeaderTitle =
+    appMode === 'demo'
+      ? 'Ông Mai Thái Sơn (74 tuổi)'
+      : linkedElder
+        ? linkedElder.displayName
+        : 'Tài khoản Gia đình độc lập';
+  const elderShortName =
+    appMode === 'demo'
+      ? 'Ông Sơn'
+      : linkedElder
+        ? linkedElder.displayName
+        : 'người thân';
 
   const isDashboardLoading =
     isSyncingData && (syncingScope === 'all' || syncingScope === 'dashboard');
@@ -213,6 +235,12 @@ export const FamilyView: React.FC = () => {
   // Locket composer state (Photo + Text + Family Voice)
   const [selectedPhotoUrl, setSelectedPhotoUrl] = useState<string>('');
   const [senderChoice, setSenderChoice] = useState<'buu' | 'an'>('buu');
+  const resolvedSenderName =
+    appMode === 'demo'
+      ? senderChoice === 'buu'
+        ? activeFamilyName
+        : 'Cháu Ân'
+      : activeFamilyName;
   const [caption, setCaption] = useState('');
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [voiceRecordSec, setVoiceRecordSec] = useState(0);
@@ -657,7 +685,7 @@ export const FamilyView: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           text: targetText,
-          senderName: senderChoice === 'buu' ? activeFamilyName : 'Cháu Ân',
+          senderName: resolvedSenderName,
         }),
       });
       const data = await res.json();
@@ -669,7 +697,7 @@ export const FamilyView: React.FC = () => {
       setRecordedVoice({ audioUrl: dataUrl, durationSec: approxSec });
       if (!caption.trim()) setCaption(targetText);
       setMicUnavailableHint(false);
-      showToast('Đã tạo đoạn voice sẵn sàng gửi lên Locket Ông Sơn', 'safe');
+      showToast(`Đã tạo đoạn voice sẵn sàng gửi lên Locket ${elderShortName}`, 'safe');
     } catch {
       showToast('Chưa thể tạo voice lúc này, vui lòng thử lại', 'default');
     } finally {
@@ -703,16 +731,24 @@ export const FamilyView: React.FC = () => {
       return;
     }
     if (!caption.trim() && !recordedVoice) {
-      showToast('Vui lòng nhập lời nhắn hoặc ghi âm voice gửi Ông Sơn', 'default');
+      showToast(`Vui lòng nhập lời nhắn hoặc ghi âm voice gửi ${elderShortName}`, 'default');
       return;
     }
     stopVoicePreview();
     addLocketPost(
       selectedPhotoUrl,
       caption,
-      senderChoice === 'buu' ? activeFamilyName : 'Cháu Ân',
-      senderChoice === 'buu' ? (userProfile.isSignedIn ? 'Gia đình' : 'Con trai') : 'Cháu nội',
-      senderChoice === 'buu' ? activeFamilyAvatar : ASSETS.avatarAn,
+      resolvedSenderName,
+      appMode === 'demo'
+        ? senderChoice === 'buu'
+          ? (userProfile.isSignedIn ? 'Gia đình' : 'Con trai')
+          : 'Cháu nội'
+        : 'Gia đình',
+      appMode === 'demo'
+        ? senderChoice === 'buu'
+          ? activeFamilyAvatar
+          : ASSETS.avatarAn
+        : activeFamilyAvatar,
       recordedVoice ?? undefined
     );
     setCaption('');
@@ -852,15 +888,162 @@ export const FamilyView: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#F6F2EA] text-[#1F1C19] relative">
-      {/* Baoyu Editorial Top App Bar */}
+    <div
+      className={`flex h-full bg-[#F6F2EA] text-[#1F1C19] relative overflow-hidden ${
+        isDesktopLayout ? 'flex-row' : 'flex-col'
+      }`}
+    >
+      {/* Dedicated Desktop Left Navigation Rail */}
+      {isDesktopLayout && (
+        <aside className="w-[264px] xl:w-[280px] shrink-0 h-full bg-[#FFFDFA] border-r border-[#E5DDD0] p-4 flex flex-col justify-between gap-5 overflow-y-auto no-scrollbar">
+          <div className="space-y-5">
+            {/* Household Context Header */}
+            <div className="pb-4 border-b border-[#EFE9DF] space-y-2.5">
+              <div className="min-w-0">
+                <p className="text-[10.5px] font-bold uppercase tracking-[0.07em] text-[#8B7355] truncate">
+                  {hasLinkedElder
+                    ? `Giám sát gia đình · ${activeFamilyName}`
+                    : `Hoạt động độc lập · ${activeFamilyName}`}
+                </p>
+                <h1 className="font-serif-editorial text-[19px] font-bold text-[#1F1C19] leading-snug mt-1">
+                  {elderHeaderTitle}
+                </h1>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setConnectionsSheetOpen(true)}
+                className="w-full min-h-[42px] px-3 rounded-xl bg-[#FAF6EE] hover:bg-[#F2E9DB] border border-[#E5DDD0] text-[#1F1C19] text-xs font-bold flex items-center justify-between gap-2 transition-colors"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <UserPlus className="w-4 h-4 text-[#B85A32] stroke-[1.8] shrink-0" />
+                  <span className="truncate">Kết nối gia đình &amp; SĐT</span>
+                </span>
+                {incomingRequests.length > 0 && (
+                  <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#B92B27] text-white text-[10px] font-bold flex items-center justify-center leading-none tabular-nums shrink-0">
+                    {incomingRequests.length}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {/* Vertical Desktop Navigation */}
+            <nav aria-label="Điều hướng Con cháu (Máy tính)" className="space-y-1.5">
+              <button
+                type="button"
+                onClick={() => setTab('dashboard')}
+                className={`w-full min-h-[46px] px-3.5 rounded-xl flex items-center justify-between gap-2 text-sm font-bold transition-colors ${
+                  tab === 'dashboard'
+                    ? 'bg-[#1F1C19] text-[#FFFDFA]'
+                    : 'text-[#5A534B] hover:text-[#1F1C19] hover:bg-[#F5EFE6]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Home
+                    className={`w-4 h-4 shrink-0 ${
+                      tab === 'dashboard' ? 'text-[#F5C689]' : 'text-[#8B7355]'
+                    }`}
+                  />
+                  <span className="truncate">Tổng quan</span>
+                </span>
+                {dashboardAlertCount > 0 && (
+                  <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#B85A32] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shrink-0">
+                    {dashboardAlertCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTab('locket')}
+                className={`w-full min-h-[46px] px-3.5 rounded-xl flex items-center justify-between gap-2 text-sm font-bold transition-colors ${
+                  tab === 'locket'
+                    ? 'bg-[#1F1C19] text-[#FFFDFA]'
+                    : 'text-[#5A534B] hover:text-[#1F1C19] hover:bg-[#F5EFE6]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <MessageSquareHeart
+                    className={`w-4 h-4 shrink-0 ${
+                      tab === 'locket' ? 'text-[#F5C689]' : 'text-[#8B7355]'
+                    }`}
+                  />
+                  <span className="truncate">Locket &amp; Nhắc việc</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTab('booking')}
+                className={`w-full min-h-[46px] px-3.5 rounded-xl flex items-center justify-between gap-2 text-sm font-bold transition-colors ${
+                  tab === 'booking'
+                    ? 'bg-[#1F1C19] text-[#FFFDFA]'
+                    : 'text-[#5A534B] hover:text-[#1F1C19] hover:bg-[#F5EFE6]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <HeartHandshake
+                    className={`w-4 h-4 shrink-0 ${
+                      tab === 'booking' ? 'text-[#F5C689]' : 'text-[#8B7355]'
+                    }`}
+                  />
+                  <span className="truncate">Bạn đồng hành</span>
+                </span>
+                {bookingAlertCount > 0 && (
+                  <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#3D6B59] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shrink-0">
+                    {bookingAlertCount}
+                  </span>
+                )}
+              </button>
+            </nav>
+          </div>
+
+          {/* Bottom Profile & Settings Shortcut */}
+          <button
+            type="button"
+            onClick={() => setAccountSheetOpen(true)}
+            className="w-full p-2.5 rounded-2xl bg-[#FAF6EE] hover:bg-[#F1E8DA] border border-[#E5DDD0] flex items-center justify-between gap-2.5 text-left transition-colors"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-full overflow-hidden border border-[#DDD4C6] bg-[#F5EAE0] flex items-center justify-center shrink-0">
+                {activeFamilyAvatar ? (
+                  <SafeImage
+                    src={activeFamilyAvatar}
+                    alt={activeFamilyName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="text-xs font-extrabold text-[#B85A32]">
+                    {activeFamilyName.trim().slice(0, 2).toUpperCase()}
+                  </span>
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-[#1F1C19] truncate">
+                  {activeFamilyName}
+                </p>
+                <p className="text-[11px] text-[#6A6258] truncate">
+                  Tài khoản &amp; Cài đặt
+                </p>
+              </div>
+            </div>
+            <Settings className="w-4 h-4 text-[#5A534B] shrink-0" />
+          </button>
+        </aside>
+      )}
+
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden relative">
+      {/* Baoyu Editorial Top App Bar (Mobile / Phone frame only) */}
+      {!isDesktopLayout && (
       <header className="px-4 py-3.5 bg-[#FFFDFA]/95 backdrop-blur-sm border-b border-[#E5DDD0] flex items-center justify-between gap-2.5 shrink-0">
         <div className="min-w-0">
           <p className="text-[10.5px] font-bold uppercase tracking-[0.07em] text-[#8B7355] truncate">
-            Giám sát gia đình · {activeFamilyName}
+            {hasLinkedElder
+              ? `Giám sát gia đình · ${activeFamilyName}`
+              : `Hoạt động độc lập · ${activeFamilyName}`}
           </p>
           <h1 className="font-serif-editorial text-[18px] font-bold text-[#1F1C19] leading-tight mt-0.5 truncate">
-            Ông Mai Thái Sơn (74 tuổi)
+            {elderHeaderTitle}
           </h1>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -886,17 +1069,24 @@ export const FamilyView: React.FC = () => {
             title="Tài khoản & Ảnh đại diện"
             className="min-h-[44px] pl-1 pr-2.5 rounded-xl bg-[#F8F5EE] hover:bg-[#EFE9DF] border border-[#E5DDD0] flex items-center gap-1.5 transition-colors shrink-0"
           >
-            <div className="w-8 h-8 rounded-full overflow-hidden border border-[#DDD4C6] shrink-0">
-              <SafeImage
-                src={activeFamilyAvatar}
-                alt={activeFamilyName}
-                className="w-full h-full object-cover"
-              />
+            <div className="w-8 h-8 rounded-full overflow-hidden border border-[#DDD4C6] bg-[#F5EAE0] flex items-center justify-center shrink-0">
+              {activeFamilyAvatar ? (
+                <SafeImage
+                  src={activeFamilyAvatar}
+                  alt={activeFamilyName}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="text-xs font-extrabold text-[#B85A32]">
+                  {activeFamilyName.trim().slice(0, 2).toUpperCase()}
+                </span>
+              )}
             </div>
             <Settings className="w-4 h-4 text-[#5A534B] stroke-[1.8] shrink-0" />
           </button>
         </div>
       </header>
+      )}
 
       {/* Live SOS Alert Banner synced from Role 1 */}
       {emergency.active && (
@@ -906,11 +1096,13 @@ export const FamilyView: React.FC = () => {
             <div className="min-w-0">
               <p className="text-sm font-bold">
                 {emergency.triggeredBy === 'senior'
-                  ? `Ông Sơn đã bấm SOS lúc ${emergency.triggeredAt}!`
+                  ? `${elderShortName} đã bấm SOS lúc ${emergency.triggeredAt}!`
                   : `Cảnh báo an toàn từ CTV lúc ${emergency.triggeredAt}`}
               </p>
               <p className="text-xs text-white/90">
-                Thẻ ID Y tế đang mở tại nhà riêng Quận 3
+                {appMode === 'demo'
+                  ? 'Thẻ ID Y tế đang mở tại nhà riêng Quận 3'
+                  : 'Thẻ ID Y tế khẩn cấp đang được kích hoạt'}
               </p>
             </div>
           </div>
@@ -927,8 +1119,13 @@ export const FamilyView: React.FC = () => {
       {/* Scrollable Body */}
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar px-4 py-4 pb-28 space-y-4"
+        className={`flex-1 overflow-y-auto overflow-x-hidden no-scrollbar ${
+          isDesktopLayout
+            ? 'px-8 xl:px-10 py-6 pb-16'
+            : 'px-4 py-4 pb-28 space-y-4'
+        }`}
       >
+        <div className={isDesktopLayout ? 'max-w-[1080px] mx-auto space-y-5' : 'space-y-4'}>
         {/* Contextual 1-Tap Priority Action Strip (hidden when all clear) */}
         {pendingRecheckCount > 0 ? (
           <section className="rounded-2xl bg-[#F7F1E5] border border-[#E2CFA8] p-3 flex items-center justify-between gap-2.5">
@@ -1029,7 +1226,7 @@ export const FamilyView: React.FC = () => {
         <AnimatedTabPanel
           tabKey={tab}
           tabOrder={FAMILY_TAB_ORDER}
-          className="space-y-4"
+          className={isDesktopLayout ? 'space-y-4 desktop-bento-grid' : 'space-y-4'}
         >
         {/* TAB 1: DASHBOARD */}
         {tab === 'dashboard' && (
@@ -1038,16 +1235,20 @@ export const FamilyView: React.FC = () => {
             <figure className="relative aspect-[16/9] w-full rounded-[22px] overflow-hidden border border-[#E5DDD0]">
               <SafeImage
                 src={ASSETS.morningTea}
-                alt="Buổi sáng yên bình bên hiên nhà Ông Sơn"
+                alt="Buổi sáng yên bình bên tách trà ấm"
                 className="w-full h-full object-cover"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#1A1512]/72 via-[#1A1512]/20 to-transparent" />
               <figcaption className="absolute inset-x-0 bottom-0 px-4 py-3 text-[#FAF6EE]">
                 <p className="font-serif-editorial text-[16px] font-bold leading-snug">
-                  Bình an mỗi ngày cùng Ông Sơn
+                  {hasLinkedElder
+                    ? `Bình an mỗi ngày cùng ${elderShortName}`
+                    : 'Không gian gia đình độc lập của bạn'}
                 </p>
                 <p className="text-[11.5px] text-[#EAE2D6] mt-0.5">
-                  Gia đình kết nối · Đồng hành nhẹ nhàng mỗi tuần
+                  {hasLinkedElder
+                    ? 'Gia đình kết nối · Đồng hành nhẹ nhàng mỗi tuần'
+                    : 'Sử dụng ngay các tiện ích · Chỉ kết nối người thân khi bạn muốn'}
                 </p>
               </figcaption>
             </figure>
@@ -1058,7 +1259,7 @@ export const FamilyView: React.FC = () => {
                   Nhật ký hôm nay
                 </p>
                 <p className="font-serif-editorial text-[17px] font-bold text-[#1F1C19] truncate leading-snug">
-                  Tổng quan chăm sóc Ông Sơn
+                  {hasLinkedElder ? `Tổng quan chăm sóc ${elderShortName}` : 'Tổng quan chăm sóc gia đình'}
                 </p>
               </div>
               <button
@@ -1172,8 +1373,9 @@ export const FamilyView: React.FC = () => {
                   </div>
                   <p className="text-xs text-[#6B6257] leading-relaxed">
                     Bấm <strong className="text-[#1F1C19]">“Xem tóm tắt”</strong> để xem lại
-                    tỷ lệ uống thuốc, ghi chép tinh thần của Ông từ bạn Minh Anh và vài gợi ý
-                    nhỏ cho tuần tới.
+                    {appMode === 'demo'
+                      ? 'tỷ lệ uống thuốc, ghi chép tinh thần của Ông từ bạn Minh Anh và vài gợi ý nhỏ cho tuần tới.'
+                      : 'tỷ lệ hoàn thành lịch nhắc, ghi chép từ các buổi đồng hành và gợi ý chăm sóc cho tuần tới.'}
                   </p>
                 </div>
               )}
@@ -1186,15 +1388,37 @@ export const FamilyView: React.FC = () => {
             <div className="grid grid-cols-2 gap-3">
               <div className="card-elevated rounded-2xl p-3.5">
                 <div className="flex items-center justify-between text-xs font-semibold text-[#5A534B]">
-                  <span>Pin máy Ông Sơn</span>
+                  <span>{hasLinkedElder ? `Pin máy ${elderShortName}` : 'Thiết bị người thân'}</span>
                   <BatteryCharging className="w-4 h-4 text-[#3D6B59] stroke-[1.8]" />
                 </div>
-                <p className="text-2xl font-bold text-[#1F1C19] mt-1 tabular-nums">
-                  {elderBattery}%
-                </p>
-                <p className="text-xs text-[#3D6B59] font-medium mt-0.5">
-                  Kết nối ổn định · Wi-Fi nhà
-                </p>
+                {appMode === 'demo' ? (
+                  <>
+                    <p className="text-2xl font-bold text-[#1F1C19] mt-1 tabular-nums">
+                      {elderBattery}%
+                    </p>
+                    <p className="text-xs text-[#3D6B59] font-medium mt-0.5">
+                      Kết nối ổn định · Wi-Fi nhà
+                    </p>
+                  </>
+                ) : linkedElder ? (
+                  <>
+                    <p className="text-base font-bold text-[#1F1C19] mt-1.5 truncate">
+                      {linkedElder.displayName}
+                    </p>
+                    <p className="text-xs text-[#3D6B59] font-medium mt-0.5">
+                      Đã liên kết tài khoản
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-lg font-bold text-[#615A52] mt-1.5">
+                      Độc lập
+                    </p>
+                    <p className="text-[11px] text-[#7A6F63] font-medium mt-0.5">
+                      Chưa liên kết (tùy chọn)
+                    </p>
+                  </>
+                )}
               </div>
 
               <div className="card-elevated rounded-2xl p-3.5">
@@ -1208,9 +1432,11 @@ export const FamilyView: React.FC = () => {
                       {completedCount}/{reminders.length}
                     </p>
                     <p className="text-[11px] text-[#5A534B] mt-1">
-                      {completedCount === reminders.length
-                        ? 'Hoàn thành đủ'
-                        : 'Đồng bộ trực tiếp'}
+                      {reminders.length === 0
+                        ? 'Chưa có lịch nhắc'
+                        : completedCount === reminders.length
+                          ? 'Hoàn thành đủ'
+                          : 'Đồng bộ trực tiếp'}
                     </p>
                   </div>
                   <svg
@@ -1294,95 +1520,134 @@ export const FamilyView: React.FC = () => {
               </section>
             )}
 
-            {/* Simulated Map Card */}
-            <section className="card-elevated rounded-2xl overflow-hidden">
-              <div className="relative h-40 bg-[#EFEBE3] overflow-hidden">
-                <svg
-                  viewBox="0 0 360 160"
-                  className="w-full h-full"
-                  aria-label="Bản đồ vị trí hiện tại của Ông Sơn tại Quận 3"
-                >
-                  <rect width="360" height="160" fill="#EFEBE1" />
-                  <path d="M250,12 L345,12 L345,78 L272,78 Z" fill="#DCEAD8" rx="10" />
-                  <text
-                    x="298"
-                    y="49"
-                    fontSize="9"
-                    fill="#4A6B4A"
-                    textAnchor="middle"
-                    fontWeight="600"
+            {/* Location / Optional Connection Card */}
+            {appMode === 'demo' ? (
+              <section className="card-elevated rounded-2xl overflow-hidden">
+                <div className="relative h-40 bg-[#EFEBE3] overflow-hidden">
+                  <svg
+                    viewBox="0 0 360 160"
+                    className="w-full h-full"
+                    aria-label="Bản đồ vị trí hiện tại của Ông Sơn tại Quận 3"
                   >
-                    CV Tao Đàn
-                  </text>
-                  <line x1="0" y1="54" x2="360" y2="54" stroke="#FFFFFF" strokeWidth="10" />
-                  <line x1="0" y1="112" x2="360" y2="112" stroke="#FFFFFF" strokeWidth="8" />
-                  <line x1="92" y1="0" x2="92" y2="160" stroke="#FFFFFF" strokeWidth="8" />
-                  <line x1="210" y1="0" x2="210" y2="160" stroke="#FFFFFF" strokeWidth="10" />
-                  <text x="150" y="57" fontSize="8" fill="#8C8478" fontWeight="600">
-                    Đ. Võ Văn Tần
-                  </text>
-                  <text x="150" y="115" fontSize="8" fill="#8C8478" fontWeight="600">
-                    Đ. Nguyễn Đình Chiểu
-                  </text>
-                  <circle
-                    cx="148"
-                    cy="80"
-                    r="36"
-                    fill="#2E7D32"
-                    fillOpacity="0.12"
-                    stroke="#2E7D32"
-                    strokeOpacity="0.45"
-                    strokeDasharray="4 3"
-                  />
-                  <circle cx="148" cy="80" r="11" fill="#FF8A5B" stroke="#FFFFFF" strokeWidth="3" />
-                  <circle cx="148" cy="80" r="3.5" fill="#FFFFFF" />
-                </svg>
+                    <rect width="360" height="160" fill="#EFEBE1" />
+                    <path d="M250,12 L345,12 L345,78 L272,78 Z" fill="#DCEAD8" rx="10" />
+                    <text
+                      x="298"
+                      y="49"
+                      fontSize="9"
+                      fill="#4A6B4A"
+                      textAnchor="middle"
+                      fontWeight="600"
+                    >
+                      CV Tao Đàn
+                    </text>
+                    <line x1="0" y1="54" x2="360" y2="54" stroke="#FFFFFF" strokeWidth="10" />
+                    <line x1="0" y1="112" x2="360" y2="112" stroke="#FFFFFF" strokeWidth="8" />
+                    <line x1="92" y1="0" x2="92" y2="160" stroke="#FFFFFF" strokeWidth="8" />
+                    <line x1="210" y1="0" x2="210" y2="160" stroke="#FFFFFF" strokeWidth="10" />
+                    <text x="150" y="57" fontSize="8" fill="#8C8478" fontWeight="600">
+                      Đ. Võ Văn Tần
+                    </text>
+                    <text x="150" y="115" fontSize="8" fill="#8C8478" fontWeight="600">
+                      Đ. Nguyễn Đình Chiểu
+                    </text>
+                    <circle
+                      cx="148"
+                      cy="80"
+                      r="36"
+                      fill="#2E7D32"
+                      fillOpacity="0.12"
+                      stroke="#2E7D32"
+                      strokeOpacity="0.45"
+                      strokeDasharray="4 3"
+                    />
+                    <circle cx="148" cy="80" r="11" fill="#FF8A5B" stroke="#FFFFFF" strokeWidth="3" />
+                    <circle cx="148" cy="80" r="3.5" fill="#FFFFFF" />
+                  </svg>
 
-                <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-xs rounded-xl px-3 py-1.5 border border-[#EAE4DB] text-xs font-semibold text-[#231F1C] flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#FF8A5B]" />
-                  <span>Vùng an toàn quanh nhà</span>
-                </div>
-
-                {activeOngBaShift?.status === 'checked_in' && activeCompanion && (
-                  <div className="absolute bottom-3 left-3 right-3 bg-[#2E7D32] text-white rounded-xl px-3 py-2 text-xs font-semibold flex items-start gap-2">
-                    <UserCheck className="w-4 h-4 shrink-0 mt-0.5" />
-                    <div className="min-w-0">
-                      <p className="truncate">
-                        CTV {activeCompanion.name} đã Check-in GPS lúc {activeOngBaShift.checkedInAt}
-                      </p>
-                      {activeOngBaShift.checkinLat != null &&
-                        activeOngBaShift.checkinLng != null && (
-                          <p className="text-[10px] text-white/90 font-medium tabular-nums truncate mt-0.5">
-                            Tọa độ thực tế: {activeOngBaShift.checkinLat.toFixed(5)},{' '}
-                            {activeOngBaShift.checkinLng.toFixed(5)}
-                            {activeOngBaShift.checkinAccuracyM != null
-                              ? ` · ±${activeOngBaShift.checkinAccuracyM}m`
-                              : ''}
-                          </p>
-                        )}
-                    </div>
+                  <div className="absolute top-3 left-3 bg-white/95 backdrop-blur-xs rounded-xl px-3 py-1.5 border border-[#EAE4DB] text-xs font-semibold text-[#231F1C] flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-[#FF8A5B]" />
+                    <span>Vùng an toàn quanh nhà</span>
                   </div>
-                )}
-              </div>
 
-              <div className="px-4 py-3 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-[#231F1C] truncate">
-                    {elderLocationText}
-                  </p>
-                  <p className="text-xs text-[#615A52]">
-                    Cập nhật 2 phút trước · Cách vị trí Anh Bửu 4,2 km
-                  </p>
+                  {activeOngBaShift?.status === 'checked_in' && activeCompanion && (
+                    <div className="absolute bottom-3 left-3 right-3 bg-[#2E7D32] text-white rounded-xl px-3 py-2 text-xs font-semibold flex items-start gap-2">
+                      <UserCheck className="w-4 h-4 shrink-0 mt-0.5" />
+                      <div className="min-w-0">
+                        <p className="truncate">
+                          CTV {activeCompanion.name} đã Check-in GPS lúc {activeOngBaShift.checkedInAt}
+                        </p>
+                        {activeOngBaShift.checkinLat != null &&
+                          activeOngBaShift.checkinLng != null && (
+                            <p className="text-[10px] text-white/90 font-medium tabular-nums truncate mt-0.5">
+                              Tọa độ thực tế: {activeOngBaShift.checkinLat.toFixed(5)},{' '}
+                              {activeOngBaShift.checkinLng.toFixed(5)}
+                              {activeOngBaShift.checkinAccuracyM != null
+                                ? ` · ±${activeOngBaShift.checkinAccuracyM}m`
+                                : ''}
+                            </p>
+                          )}
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setTab('locket')}
-                  className="px-3 py-2 rounded-xl bg-[#FFF0E8] text-[#C84B1B] text-xs font-bold whitespace-nowrap shrink-0"
-                >
-                  Gửi ảnh & Voice
-                </button>
-              </div>
-            </section>
+
+                <div className="px-4 py-3 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-[#231F1C] truncate">
+                      {elderLocationText}
+                    </p>
+                    <p className="text-xs text-[#615A52]">
+                      Cập nhật 2 phút trước · Cách vị trí Anh Bửu 4,2 km
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab('locket')}
+                    className="px-3 py-2 rounded-xl bg-[#FFF0E8] text-[#C84B1B] text-xs font-bold whitespace-nowrap shrink-0"
+                  >
+                    Gửi ảnh & Voice
+                  </button>
+                </div>
+              </section>
+            ) : (
+              <section className="card-elevated rounded-2xl p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-sm font-extrabold text-[#231F1C] flex items-center gap-1.5">
+                      <MapPin className="w-4 h-4 text-[#B85A32] shrink-0" />
+                      <span>
+                        {linkedElder
+                          ? `Đã kết nối với ${linkedElder.displayName}`
+                          : 'Tài khoản hoạt động độc lập'}
+                      </span>
+                    </p>
+                    <p className="text-xs text-[#615A52] leading-relaxed">
+                      {linkedElder
+                        ? 'Bạn có thể gửi ảnh Locket, tạo lịch nhắc hoặc đặt bạn đồng hành cho gia đình.'
+                        : 'Không bắt buộc liên kết với tài khoản khác ngay lúc này. Bạn vẫn dùng đầy đủ hộp thuốc, lịch nhắc, Locket và đặt lịch; khi nào cần mới bấm kết nối.'}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConnectionsSheetOpen(true)}
+                    className="flex-1 min-h-[40px] px-3 rounded-xl bg-[#FAF5ED] hover:bg-[#F3EADF] border border-[#E5DDD0] text-xs font-bold text-[#1F1C19] flex items-center justify-center gap-1.5 transition-colors"
+                  >
+                    <UserPlus className="w-3.5 h-3.5 text-[#B85A32]" />
+                    <span>{linkedElder ? 'Quản lý kết nối' : 'Kết nối người thân (tùy chọn)'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab('locket')}
+                    className="min-h-[40px] px-3 rounded-xl bg-[#FFF0E8] hover:bg-[#FFE4D6] text-[#C84B1B] text-xs font-bold whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    Mở Locket
+                  </button>
+                </div>
+              </section>
+            )}
 
             {/* Synced 4-Session Visual Pillbox (Sáng · Trưa · Chiều · Tối) with Prescription Editor */}
             <FamilyPillboxCard
@@ -1996,10 +2261,10 @@ export const FamilyView: React.FC = () => {
               <div>
                 <h2 className="text-base font-extrabold text-[#231F1C] flex items-center gap-2">
                   <Camera className="w-5 h-5 text-[#FF8A5B]" />
-                  <span>Gửi ảnh & lời nhắn lên Locket Ông Sơn</span>
+                  <span>Gửi ảnh & lời nhắn lên Locket {elderShortName}</span>
                 </h2>
                 <p className="text-xs text-[#615A52] mt-0.5">
-                  Hiển thị ngay trên màn hình chính của Ông Sơn kèm lời nhắn thoại (voice) của con cháu
+                  Lưu khoảnh khắc & lời nhắn thoại (voice) của gia đình ngay trong Locket An Niên
                 </p>
               </div>
 
@@ -2065,33 +2330,42 @@ export const FamilyView: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-[#615A52]">Người gửi:</span>
-                <div className="flex gap-1.5 p-1 bg-[#F2EFE9] rounded-xl">
-                  <button
-                    type="button"
-                    onClick={() => setSenderChoice('buu')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors max-w-[150px] truncate ${
-                      senderChoice === 'buu'
-                        ? 'bg-white text-[#231F1C] shadow-xs'
-                        : 'text-[#615A52]'
-                    }`}
-                  >
-                    {activeFamilyName}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSenderChoice('an')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
-                      senderChoice === 'an'
-                        ? 'bg-white text-[#231F1C] shadow-xs'
-                        : 'text-[#615A52]'
-                    }`}
-                  >
-                    Cháu Ân
-                  </button>
+              {appMode === 'demo' ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-[#615A52]">Người gửi:</span>
+                  <div className="flex gap-1.5 p-1 bg-[#F2EFE9] rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => setSenderChoice('buu')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors max-w-[150px] truncate ${
+                        senderChoice === 'buu'
+                          ? 'bg-white text-[#231F1C] shadow-xs'
+                          : 'text-[#615A52]'
+                      }`}
+                    >
+                      {activeFamilyName}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSenderChoice('an')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                        senderChoice === 'an'
+                          ? 'bg-white text-[#231F1C] shadow-xs'
+                          : 'text-[#615A52]'
+                      }`}
+                    >
+                      Cháu Ân
+                    </button>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-[#615A52]">Người gửi:</span>
+                  <span className="font-extrabold text-[#231F1C] truncate">
+                    {activeFamilyName}
+                  </span>
+                </div>
+              )}
 
               {/* Family Voice Message Recorder (displayed right inside the Locket composer) */}
               <div className="rounded-xl bg-[#FAF7F2] border border-[#E6DDD0] p-3 space-y-2.5">
@@ -2099,11 +2373,11 @@ export const FamilyView: React.FC = () => {
                   <div className="flex items-center gap-1.5 min-w-0">
                     <Mic className="w-4 h-4 text-[#E26B3B] shrink-0" />
                     <span className="text-xs font-extrabold text-[#231F1C] truncate">
-                      Gửi voice của {senderChoice === 'buu' ? activeFamilyName : 'Cháu Ân'}
+                      Gửi voice của {resolvedSenderName}
                     </span>
                   </div>
                   <span className="text-[11px] font-medium text-[#7A6F63]">
-                    Ông Sơn bấm nghe trực tiếp
+                    Nghe trực tiếp trên Locket
                   </span>
                 </div>
 
@@ -2193,7 +2467,7 @@ export const FamilyView: React.FC = () => {
                     >
                       <Mic className="w-4 h-4 shrink-0" />
                       <span>
-                        Bấm ghi âm giọng {senderChoice === 'buu' ? activeFamilyName : 'Cháu Ân'} gửi Ông Sơn
+                        Bấm ghi âm giọng {resolvedSenderName}
                       </span>
                     </button>
 
@@ -2226,7 +2500,7 @@ export const FamilyView: React.FC = () => {
                   value={caption}
                   onChange={(e) => setCaption(e.target.value)}
                   rows={3}
-                  placeholder="Viết lời nhắn ấm áp cho Ông Sơn (hoặc tự động điền khi bạn ghi âm)..."
+                  placeholder={`Viết lời nhắn ấm áp cho ${elderShortName} (hoặc tự động điền khi bạn ghi âm)...`}
                   className="w-full rounded-xl border border-[#DDD6CC] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#231F1C] placeholder:text-[#8E867B] focus:outline-none focus:border-[#FF8A5B]"
                 />
                 <div className="flex flex-wrap gap-1.5">
@@ -2251,8 +2525,8 @@ export const FamilyView: React.FC = () => {
                 <Send className="w-4 h-4" />
                 <span>
                   {recordedVoice
-                    ? 'Gửi ảnh & Voice lên màn hình Ông Sơn'
-                    : 'Gửi lên màn hình Ông Sơn'}
+                    ? `Gửi ảnh & Voice lên Locket ${elderShortName}`
+                    : `Gửi lên Locket ${elderShortName}`}
                 </span>
               </button>
             </form>
@@ -2262,7 +2536,7 @@ export const FamilyView: React.FC = () => {
               <section className="card-elevated rounded-2xl p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-extrabold text-[#231F1C]">
-                    Locket đã gửi lên máy Ông Sơn
+                    Locket đã gửi gần đây
                   </h3>
                   <span className="text-[11px] font-semibold text-[#615A52] tabular-nums">
                     {locketPosts.length} khoảnh khắc
@@ -2336,7 +2610,7 @@ export const FamilyView: React.FC = () => {
                   <span>Thêm lịch nhắc giờ mới</span>
                 </h2>
                 <p className="text-xs text-[#615A52] mt-0.5">
-                  Tự động đồng bộ sang thẻ nhắc việc của Ông Sơn
+                  Lưu lịch nhắc uống thuốc, sinh hoạt vào tài khoản gia đình
                 </p>
               </div>
 
@@ -2383,7 +2657,7 @@ export const FamilyView: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-[#615A52] mb-1">
-                  Nội dung nhắc Ông
+                  Nội dung nhắc việc
                 </label>
                 <input
                   type="text"
@@ -2412,7 +2686,7 @@ export const FamilyView: React.FC = () => {
                 className="w-full min-h-[48px] rounded-xl bg-[#2E7D32] hover:bg-[#256628] active:scale-[0.99] transition-all text-white text-sm font-bold flex items-center justify-center gap-2"
               >
                 <Clock className="w-4 h-4" />
-                <span>Lưu lịch nhắc cho Ông Sơn</span>
+                <span>Lưu lịch nhắc mới</span>
               </button>
             </form>
           </>
@@ -2971,9 +3245,11 @@ export const FamilyView: React.FC = () => {
           </>
         )}
         </AnimatedTabPanel>
+        </div>
       </div>
 
-      {/* Bottom Tab Bar (3 focused family care tabs) */}
+      {/* Bottom Tab Bar (3 focused family care tabs — Mobile / Phone frame only) */}
+      {!isDesktopLayout && (
       <nav
         aria-label="Điều hướng Con cháu"
         className="absolute inset-x-0 bottom-0 bg-[#FFFDFA]/95 backdrop-blur-md border-t border-[#E5DDD0] grid grid-cols-3 h-16 px-2"
@@ -3046,6 +3322,8 @@ export const FamilyView: React.FC = () => {
           <span className="text-[11px] font-bold whitespace-nowrap">Bạn đồng hành</span>
         </button>
       </nav>
+      )}
+      </div>
 
       {/* VietQR Payment Sheet */}
       <AnimatePresence>

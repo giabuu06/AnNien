@@ -257,3 +257,24 @@ button:not(:disabled):active {
 .senior-root[data-senior-theme="night"] .senior-bottom-fade {
   background: linear-gradient(to top, #171513 62%, rgba(23, 21, 19, 0));
 }
+
+/* ============================================================================
+   Dedicated Desktop Workspace Multi-Column Grid (Only when Desktop Mode active)
+   ============================================================================ */
+@media (min-width: 1024px) {
+  [data-layout="desktop"] .desktop-bento-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  [data-layout="desktop"] .desktop-bento-grid > * {
+    margin-top: 0 !important;
+  }
+
+  [data-layout="desktop"] .desktop-bento-span-2 {
+    grid-column: 1 / -1;
+  }
+}
+

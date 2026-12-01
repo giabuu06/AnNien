@@ -154,6 +154,7 @@ function formatDistanceLabel(meters: number): string {
 
 export const VolunteerView: React.FC = () => {
   const {
+    isDesktopLayout,
     shifts,
     activeShiftId,
     setActiveShiftId,
@@ -437,8 +438,166 @@ export const VolunteerView: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#F6F2EA] text-[#1F1C19] relative">
-      {/* Baoyu Editorial Top App Bar */}
+    <div
+      className={`flex h-full bg-[#F6F2EA] text-[#1F1C19] relative overflow-hidden ${
+        isDesktopLayout ? 'flex-row' : 'flex-col'
+      }`}
+    >
+      {/* Dedicated Desktop Left Navigation Rail for CTV */}
+      {isDesktopLayout && (
+        <aside className="w-[264px] xl:w-[280px] shrink-0 h-full bg-[#FFFDFA] border-r border-[#E5DDD0] p-4 flex flex-col justify-between gap-5 overflow-y-auto no-scrollbar">
+          <div className="space-y-5">
+            {/* Volunteer Identity + Wallet Summary */}
+            <div className="pb-4 border-b border-[#EFE9DF] space-y-3">
+              <button
+                type="button"
+                onClick={() => setAccountSheetOpen(true)}
+                className="w-full flex items-center gap-3 text-left rounded-xl hover:bg-[#FAF5ED] p-1.5 -m-1.5 transition-colors"
+              >
+                <div className="w-11 h-11 rounded-full overflow-hidden border border-[#DDD4C6] shrink-0">
+                  <SafeImage
+                    src={volunteer.avatar}
+                    alt={volunteer.name}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-serif-editorial text-[17px] font-bold text-[#1F1C19] leading-tight truncate">
+                    {volunteer.name}
+                  </p>
+                  <p className="text-[11px] font-medium text-[#5A534B] truncate mt-0.5 tabular-nums">
+                    {volunteer.totalHours} giờ cộng đồng · {volunteerTier.currentTier.name}
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTab('wallet')}
+                className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#FAF6EE] hover:bg-[#F2E9DB] border border-[#E5DDD0] flex items-center justify-between gap-2 transition-colors"
+              >
+                <span className="flex items-center gap-2 text-xs font-bold text-[#5A534B]">
+                  <Wallet className="w-4 h-4 text-[#A6834B] stroke-[1.8]" />
+                  <span>Số dư khả dụng</span>
+                </span>
+                <span className="text-sm font-extrabold text-[#1F1C19] tabular-nums">
+                  {volunteerWallet.availableBalance.toLocaleString('vi-VN')}đ
+                </span>
+              </button>
+            </div>
+
+            {/* Vertical Desktop Navigation */}
+            <nav aria-label="Điều hướng Cộng tác viên (Máy tính)" className="space-y-1.5">
+              <button
+                type="button"
+                onClick={() => setTab('shifts')}
+                className={`w-full min-h-[46px] px-3.5 rounded-xl flex items-center justify-between gap-2 text-sm font-bold transition-colors ${
+                  tab === 'shifts'
+                    ? 'bg-[#1F1C19] text-[#FFFDFA]'
+                    : 'text-[#5A534B] hover:text-[#1F1C19] hover:bg-[#F5EFE6]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Briefcase
+                    className={`w-4 h-4 ${tab === 'shifts' ? 'text-[#F5C689]' : 'text-[#8B7355]'}`}
+                  />
+                  <span>Lịch ca</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTab('active')}
+                className={`w-full min-h-[46px] px-3.5 rounded-xl flex items-center justify-between gap-2 text-sm font-bold transition-colors ${
+                  tab === 'active'
+                    ? 'bg-[#1F1C19] text-[#FFFDFA]'
+                    : 'text-[#5A534B] hover:text-[#1F1C19] hover:bg-[#F5EFE6]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <ClipboardCheck
+                    className={`w-4 h-4 ${tab === 'active' ? 'text-[#F5C689]' : 'text-[#8B7355]'}`}
+                  />
+                  <span>Đang làm &amp; GPS</span>
+                </span>
+                {liveCheckedInShift && (
+                  <span className="px-1.5 py-0.5 rounded bg-[#3D6B59] text-white text-[10px] font-bold leading-none">
+                    Live
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTab('wallet')}
+                className={`w-full min-h-[46px] px-3.5 rounded-xl flex items-center justify-between gap-2 text-sm font-bold transition-colors ${
+                  tab === 'wallet'
+                    ? 'bg-[#1F1C19] text-[#FFFDFA]'
+                    : 'text-[#5A534B] hover:text-[#1F1C19] hover:bg-[#F5EFE6]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Wallet
+                    className={`w-4 h-4 ${tab === 'wallet' ? 'text-[#F5C689]' : 'text-[#8B7355]'}`}
+                  />
+                  <span>Ví thu nhập</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTab('profile')}
+                className={`w-full min-h-[46px] px-3.5 rounded-xl flex items-center justify-between gap-2 text-sm font-bold transition-colors ${
+                  tab === 'profile'
+                    ? 'bg-[#1F1C19] text-[#FFFDFA]'
+                    : 'text-[#5A534B] hover:text-[#1F1C19] hover:bg-[#F5EFE6]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <User
+                    className={`w-4 h-4 ${tab === 'profile' ? 'text-[#F5C689]' : 'text-[#8B7355]'}`}
+                  />
+                  <span>Hồ sơ &amp; Xếp hạng</span>
+                </span>
+                {profileReviewAlertCount > 0 && (
+                  <span className="min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#B85A32] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                    {profileReviewAlertCount}
+                  </span>
+                )}
+              </button>
+            </nav>
+          </div>
+
+          {/* Bottom Safety & Settings Controls */}
+          <div className="space-y-2 pt-3 border-t border-[#EFE9DF]">
+            <button
+              type="button"
+              onClick={() => setShowSafetyPanel(true)}
+              className={`w-full min-h-[44px] px-3.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-colors ${
+                emergency.active && emergency.triggeredBy === 'volunteer'
+                  ? 'bg-[#B92B27] border-[#B92B27] text-white'
+                  : 'bg-[#FDF4F3] hover:bg-[#FBE6E4] border-[#E8C5C1] text-[#B92B27]'
+              }`}
+            >
+              <ShieldAlert className="w-4 h-4 shrink-0" />
+              <span>Hỗ trợ an toàn kín đáo</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAccountSheetOpen(true)}
+              className="w-full min-h-[42px] px-3.5 rounded-xl bg-[#FAF6EE] hover:bg-[#F1E8DA] border border-[#E5DDD0] text-xs font-bold text-[#1F1C19] flex items-center justify-center gap-2 transition-colors"
+            >
+              <Settings className="w-4 h-4 text-[#5A534B]" />
+              <span>Tài khoản &amp; Cài đặt</span>
+            </button>
+          </div>
+        </aside>
+      )}
+
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden relative">
+      {/* Baoyu Editorial Top App Bar (Mobile / Phone frame only) */}
+      {!isDesktopLayout && (
       <header className="px-4 py-3.5 bg-[#FFFDFA]/95 backdrop-blur-sm border-b border-[#E5DDD0] flex items-center justify-between gap-2 shrink-0">
         <button
           type="button"
@@ -507,12 +666,18 @@ export const VolunteerView: React.FC = () => {
           </button>
         </div>
       </header>
+      )}
 
       {/* Scrollable Body */}
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto overflow-x-hidden no-scrollbar px-4 py-4 pb-28 space-y-4"
+        className={`flex-1 overflow-y-auto overflow-x-hidden no-scrollbar ${
+          isDesktopLayout
+            ? 'px-8 xl:px-10 py-6 pb-16'
+            : 'px-4 py-4 pb-28 space-y-4'
+        }`}
       >
+        <div className={isDesktopLayout ? 'max-w-[1040px] mx-auto space-y-5' : 'space-y-4'}>
         {/* Contextual 1-Tap Priority Strip for CTV */}
         {liveCheckedInShift && tab !== 'active' ? (
           <section className="rounded-2xl bg-[#EEF4F1] border border-[#C9DDD3] p-3 flex items-center justify-between gap-2.5">
@@ -587,7 +752,11 @@ export const VolunteerView: React.FC = () => {
         <AnimatedTabPanel
           tabKey={tab}
           tabOrder={VOLUNTEER_TAB_ORDER}
-          className="space-y-4"
+          className={
+            isDesktopLayout && tab !== 'wallet'
+              ? 'space-y-4 desktop-bento-grid'
+              : 'space-y-4'
+          }
         >
         {/* TAB 1: NEARBY / RECENT SHIFTS */}
         {tab === 'shifts' && (
@@ -1982,6 +2151,7 @@ export const VolunteerView: React.FC = () => {
           </>
         )}
         </AnimatedTabPanel>
+        </div>
       </div>
 
       {/* Discreet Safety Alarm Bottom Sheet */}
@@ -2053,7 +2223,8 @@ export const VolunteerView: React.FC = () => {
             </div>
       </AnimatedBottomSheet>
 
-      {/* Bottom Tab Bar (4 concise tabs) */}
+      {/* Bottom Tab Bar (4 concise tabs — Mobile / Phone frame only) */}
+      {!isDesktopLayout && (
       <nav
         aria-label="Điều hướng Cộng tác viên"
         className="absolute inset-x-0 bottom-0 bg-[#FFFDFA]/95 backdrop-blur-md border-t border-[#E5DDD0] grid grid-cols-4 h-16 px-1"
@@ -2144,6 +2315,8 @@ export const VolunteerView: React.FC = () => {
           <span className="text-[11px] font-bold whitespace-nowrap">Hồ sơ</span>
         </button>
       </nav>
+      )}
+      </div>
 
       {/* Smooth Push Overlay: Community Activity Certificate Preview */}
       <AnimatedPageOverlay

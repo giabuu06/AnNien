@@ -1,5 +1,6 @@
 export type UserRole = 'senior' | 'family' | 'volunteer' | 'admin';
 export type AppMode = 'real' | 'demo';
+export type ViewLayoutMode = 'phone' | 'desktop';
 
 export interface LocketVoiceReply {
   id: string;
